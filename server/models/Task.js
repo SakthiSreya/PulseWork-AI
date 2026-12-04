@@ -9,6 +9,7 @@ const taskSchema = new mongoose.Schema(
     project: { type: String, default: "" },
     owner: { type: String, default: "Unassigned" },
     dueDate: { type: String, default: "" },
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
   },
   { timestamps: true }
 );

@@ -1,9 +1,70 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId, useRef } from "react";
 import { Button } from "./components/ui/button";
 import { Input } from "./components/ui/input";
 import { Label } from "./components/ui/label";
 
-const API = "http://localhost:5000/api";
+const API = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+
+/* ---------- Auth helpers (access token lives in memory only) ---------- */
+
+let accessToken = null;
+let refreshing = null;
+
+const refreshAccess = () => {
+  refreshing ||= fetch(`${API}/auth/refresh`, {
+    method: "POST",
+    credentials: "include",
+  })
+    .then(async (r) => {
+      if (!r.ok) return null;
+      const d = await r.json();
+      accessToken = d.token;
+      return d;
+    })
+    .catch(() => null)
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+};
+
+const authFetch = async (path, opts = {}) => {
+  const run = () =>
+    fetch(`${API}${path}`, {
+      ...opts,
+      credentials: "include",
+      headers: {
+        ...(opts.body && !(opts.body instanceof FormData)
+          ? { "Content-Type": "application/json" }
+          : {}),
+        Authorization: `Bearer ${accessToken}`,
+        ...opts.headers,
+      },
+    });
+  let res = await run();
+  if (res.status === 401 && (await refreshAccess())) res = await run();
+  if (res.status === 401) window.dispatchEvent(new Event("pw-logout"));
+  return res;
+};
+
+async function postJson(path, body) {
+  let res;
+  try {
+    res = await fetch(`${API}${path}`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error("Cannot reach the server. Start the backend on port 5000.");
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.message || "Something went wrong.");
+  return data;
+}
+
+/* ---------- Shared styles and data ---------- */
 
 const btn = "bg-[#262626] text-white hover:bg-[#404040]";
 const btnLg = `${btn} h-12 px-7 text-base`;
@@ -84,6 +145,56 @@ function Icon({ d, className = "h-6 w-6" }) {
   );
 }
 
+function Logo({ light = false, className = "" }) {
+  // unique gradient ids per instance, so hidden copies never break visible ones
+  const uid = useId().replace(/:/g, "");
+  const back = `${uid}back`;
+  const front = `${uid}front`;
+  return (
+    <span className={`inline-flex items-center gap-2.5 ${className}`}>
+      <svg
+        viewBox="0 0 64 64"
+        className="h-10 w-10 shrink-0"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id={back} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#A8344A" />
+            <stop offset="1" stopColor="#6B1A2A" />
+          </linearGradient>
+          <linearGradient id={front} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#FFFFFF" stopOpacity="0.6" />
+            <stop offset="1" stopColor="#E3A9B2" stopOpacity="0.3" />
+          </linearGradient>
+        </defs>
+        <rect x="4" y="10" width="56" height="46" rx="7" fill={`url(#${back})`} />
+        <g fill="#F4E6DC">
+          <rect x="11" y="8" width="26" height="30" rx="3" transform="rotate(-6 24 23)" />
+          <rect x="29" y="11" width="18" height="27" rx="3" transform="rotate(4 38 24)" />
+          <rect x="41" y="15" width="15" height="23" rx="3" transform="rotate(10 48 26)" />
+        </g>
+        <g fill="#B99A9C">
+          <rect x="16" y="17" width="14" height="2.4" rx="1.2" transform="rotate(-6 24 23)" />
+          <rect x="32" y="17" width="10" height="2.2" rx="1.1" transform="rotate(4 38 24)" />
+          <rect x="44" y="21" width="8" height="2" rx="1" transform="rotate(10 48 26)" />
+        </g>
+        <path
+          d="M4 24Q4 21 7 21H28Q31 21 33 24L35 26.5Q36 28 38.5 28H57Q60 28 60 31V52Q60 56 56 56H8Q4 56 4 52Z"
+          fill={`url(#${front})`}
+          stroke="#fff"
+          strokeOpacity="0.5"
+          strokeWidth="0.8"
+        />
+      </svg>
+      <span
+        className={`text-xl font-bold ${light ? "text-white" : "text-[#262626]"}`}
+      >
+        PulseWorks
+      </span>
+    </span>
+  );
+}
+
 const go = (id) =>
   document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
 
@@ -143,7 +254,7 @@ function LandingPage({ navigate }) {
     <div className="min-h-screen bg-white text-base text-[#52525B]">
       <nav className="sticky top-0 z-30 border-b border-[#E7E5E4] bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4 md:px-10">
-          <span className="text-2xl font-bold text-[#262626]">PulseWorks</span>
+          <Logo />
           <div className="hidden items-center gap-8 font-medium md:flex">
             <button
               onClick={() => go("features")}
@@ -397,7 +508,7 @@ function LandingPage({ navigate }) {
       <footer className="border-t border-[#E7E5E4] bg-[#F4F4F2] px-6 py-12 md:px-10">
         <div className="mx-auto grid max-w-7xl gap-10 md:grid-cols-3">
           <div>
-            <span className="text-xl font-bold text-[#262626]">PulseWorks</span>
+            <Logo />
             <p className="mt-3 max-w-xs">
               Tasks, documents and teamwork in one workspace.
             </p>
@@ -452,20 +563,34 @@ function Field({
   value,
   onChange,
 }) {
+  const [show, setShow] = useState(false);
+  const isPassword = type === "password";
   return (
     <div className={`space-y-2 ${className}`}>
       <Label htmlFor={id} className="text-base text-[#262626]">
         {label}
       </Label>
-      <Input
-        id={id}
-        type={type}
-        placeholder={placeholder}
-        value={value}
-        onChange={onChange}
-        required
-        className="h-12 text-base"
-      />
+      <div className="relative">
+        <Input
+          id={id}
+          type={isPassword && show ? "text" : type}
+          placeholder={placeholder}
+          value={value}
+          onChange={onChange}
+          required
+          className={`h-12 text-base ${isPassword ? "pr-16" : ""}`}
+        />
+        {isPassword && (
+          <button
+            type="button"
+            onClick={() => setShow(!show)}
+            aria-label={show ? "Hide password" : "Show password"}
+            className="absolute inset-y-0 right-0 px-4 text-sm font-medium text-[#52525B] hover:text-[#262626]"
+          >
+            {show ? "Hide" : "Show"}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -517,11 +642,8 @@ function AuthShell({ navigate, width, showCards, children }) {
     <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#262626] text-base text-[#52525B]">
       <AuthBackground />
       <header className="relative z-10 flex items-center justify-between px-6 py-5 text-white md:px-10">
-        <button
-          onClick={() => navigate("landing")}
-          className="text-2xl font-bold"
-        >
-          PulseWorks
+        <button onClick={() => navigate("landing")} aria-label="PulseWorks home">
+          <Logo light />
         </button>
         <button
           onClick={() => navigate("landing")}
@@ -541,22 +663,6 @@ function AuthShell({ navigate, width, showCards, children }) {
       </footer>
     </div>
   );
-}
-
-async function postJson(path, body) {
-  let res;
-  try {
-    res = await fetch(`${API}${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-  } catch {
-    throw new Error("Cannot reach the server. Start the backend on port 5000.");
-  }
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.message || "Something went wrong.");
-  return data;
 }
 
 function ErrorBox({ message }) {
@@ -639,6 +745,8 @@ function RegisterPage({ navigate, onRegistered }) {
     email: "",
     password: "",
     confirm: "",
+    role: "member",
+    managerCode: "",
   });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -647,15 +755,28 @@ function RegisterPage({ navigate, onRegistered }) {
   const submit = async (e) => {
     e.preventDefault();
     setError("");
-    if (f.password.length < 6)
-      return setError("Password must be at least 6 characters.");
-    if (f.password !== f.confirm) return setError("Passwords do not match.");
+    const p = f.password;
+    if (
+      p.length < 8 ||
+      !/[a-z]/.test(p) ||
+      !/[A-Z]/.test(p) ||
+      !/\d/.test(p) ||
+      !/[^A-Za-z0-9]/.test(p)
+    )
+      return setError(
+        "Password needs 8+ characters with upper, lower, number and symbol.",
+      );
+    if (p !== f.confirm) return setError("Passwords do not match.");
+    if (f.role === "manager" && !f.managerCode.trim())
+      return setError("Enter the manager code to register as a manager.");
     setLoading(true);
     try {
       await postJson("/auth/register", {
         name: f.name,
         email: f.email,
         password: f.password,
+        role: f.role,
+        managerCode: f.role === "manager" ? f.managerCode : undefined,
       });
       onRegistered();
     } catch (err) {
@@ -710,6 +831,37 @@ function RegisterPage({ navigate, onRegistered }) {
           value={f.confirm}
           onChange={set("confirm")}
         />
+        <div className="space-y-2">
+          <label
+            htmlFor="register-role"
+            className="text-base font-medium text-[#262626]"
+          >
+            Role
+          </label>
+          <select
+            id="register-role"
+            value={f.role}
+            onChange={set("role")}
+            className="h-12 w-full rounded-md border border-[#E0DEDA] bg-white px-3 text-base"
+          >
+            <option value="member">Member</option>
+            <option value="manager">Manager</option>
+          </select>
+        </div>
+        {f.role === "manager" && (
+          <Field
+            id="manager-code"
+            label="Manager code"
+            type="password"
+            placeholder="Code from your organization"
+            value={f.managerCode}
+            onChange={set("managerCode")}
+          />
+        )}
+        <p className="text-sm text-stone-500 sm:col-span-2">
+          Use 8+ characters with an uppercase letter, a lowercase letter, a
+          number and a symbol.
+        </p>
         <Button
           type="submit"
           disabled={loading}
@@ -736,12 +888,30 @@ function RegisterPage({ navigate, onRegistered }) {
 
 const nav = [
   "Dashboard",
+  "All tasks",
   "My tasks",
   "Projects",
   "Team members",
   "Documents",
+  "AI assistant",
   "Activity",
 ];
+const navIcon = {
+  Dashboard: "M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z",
+  "All tasks":
+    "M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11",
+  "My tasks":
+    "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+  Projects:
+    "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+  "Team members":
+    "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
+  Documents:
+    "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6",
+  Activity: "M22 12h-4l-3 9L9 3l-3 9H2",
+  "AI assistant": "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z",
+  Users: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z",
+};
 const priorities = ["High", "Medium", "Low"];
 const statuses = ["Pending", "In progress", "Completed"];
 const projects = [
@@ -785,94 +955,399 @@ const formatDate = (d) =>
       })
     : "No due date";
 
-const box = "rounded border border-[#E0DEDA] bg-white";
-const input = "w-full rounded border border-[#E0DEDA] px-3 py-2.5";
+const box = "rounded-xl border border-[#E7E5E4] bg-white shadow-sm";
+const input =
+  "w-full rounded-lg border border-[#D6D3D1] bg-white px-3 py-2.5 outline-none focus:border-[#9B2C3F] focus:ring-2 focus:ring-[#9B2C3F]/15";
 const label = "mb-1.5 block font-medium text-[#262626]";
 
-function TaskTable({ tasks, onStatus, onDelete, onEdit, title }) {
+/* One shared grid so the header row and every task row line up exactly */
+const cols =
+  "md:grid-cols-[24px_minmax(0,1fr)_84px_124px_130px_130px_96px]";
+
+const todayStr = () => new Date().toLocaleDateString("en-CA");
+const isOverdue = (t) =>
+  t.status !== "Completed" &&
+  t.dueDate &&
+  String(t.dueDate).slice(0, 10) < todayStr();
+const statusDot = {
+  Pending: "bg-stone-400",
+  "In progress": "bg-amber-500",
+  Completed: "bg-emerald-600",
+};
+const statusPill = {
+  Pending: "bg-stone-100 text-stone-700",
+  "In progress": "bg-amber-50 text-amber-700",
+  Completed: "bg-emerald-50 text-emerald-700",
+};
+const priorityEdge = {
+  High: "border-l-red-600",
+  Medium: "border-l-amber-500",
+  Low: "border-l-stone-300",
+};
+
+function Avatar({ name, className = "bg-[#262626]" }) {
+  if (!name || name === "Unassigned")
+    return (
+      <span
+        title="Unassigned"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-dashed border-stone-300 text-xs text-stone-400"
+      >
+        ?
+      </span>
+    );
   return (
-    <div className={`${box} overflow-x-auto`}>
-      <h3 className="border-b border-[#E0DEDA] p-4 font-semibold text-[#262626]">
-        {title}
-      </h3>
+    <span
+      title={name}
+      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white ${className}`}
+    >
+      {name.trim()[0].toUpperCase()}
+    </span>
+  );
+}
+
+function Owner({ name }) {
+  const unassigned = !name || name === "Unassigned";
+  return (
+    <span className="flex min-w-0 items-center gap-2 text-sm">
+      <Avatar name={name} />
+      <span className={`truncate ${unassigned ? "text-stone-400" : ""}`}>
+        {unassigned ? "Unassigned" : name.trim().split(" ")[0]}
+      </span>
+    </span>
+  );
+}
+
+function StatusControl({ t, canStatus, onStatus }) {
+  const base = `h-9 w-full rounded-full px-3 text-sm font-medium ${statusPill[t.status]}`;
+  return canStatus(t) ? (
+    <select
+      value={t.status}
+      onChange={(e) => onStatus(t.id, e.target.value)}
+      aria-label="Change status"
+      className={`${base} cursor-pointer border border-transparent hover:border-[#D6D3D1] focus:outline-none focus:ring-2 focus:ring-[#9B2C3F]/20`}
+    >
+      {statuses.map((s) => (
+        <option key={s}>{s}</option>
+      ))}
+    </select>
+  ) : (
+    <span className={`${base} inline-flex items-center gap-2`}>
+      <span className={`h-2 w-2 rounded-full ${statusDot[t.status]}`} />
+      {t.status}
+    </span>
+  );
+}
+
+function Actions({ t, canEdit, onEdit, onDelete }) {
+  if (!canEdit(t)) return null;
+  return (
+    <span className="flex gap-3 text-sm font-medium md:opacity-0 md:transition md:group-hover:opacity-100 md:focus-within:opacity-100">
+      <button
+        onClick={() => onEdit(t)}
+        className="text-stone-600 hover:text-[#262626] hover:underline"
+      >
+        Edit
+      </button>
+      <button
+        onClick={() => onDelete(t.id)}
+        className="text-red-600 hover:underline"
+      >
+        Delete
+      </button>
+    </span>
+  );
+}
+
+function TaskRow({ t, canEdit, canStatus, onStatus, onEdit, onDelete }) {
+  const done = t.status === "Completed";
+  const allowed = canStatus(t);
+  return (
+    <div
+      className={`group flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#EFEDEA] px-5 py-4 first:border-t-0 md:grid md:items-center ${cols}`}
+    >
+      <button
+        disabled={!allowed}
+        onClick={() => onStatus(t.id, done ? "Pending" : "Completed")}
+        aria-label={done ? "Mark as pending" : "Mark as completed"}
+        title={allowed ? "" : "Only the owner or creator can change this"}
+        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 disabled:cursor-not-allowed disabled:opacity-60 ${done ? "border-emerald-600 bg-emerald-600 text-white" : "border-[#D6D3D1] text-transparent hover:border-[#9B2C3F]"}`}
+      >
+        <Icon d="M5 12l5 5L20 7" className="h-3.5 w-3.5" />
+      </button>
+      <div className="min-w-0 flex-1 basis-56 md:basis-auto">
+        <p
+          className={`truncate font-medium ${done ? "text-stone-400 line-through" : "text-[#262626]"}`}
+        >
+          {t.title}
+        </p>
+        <p className="mt-0.5 truncate text-sm text-stone-500">{t.project}</p>
+      </div>
+      <span
+        className={`justify-self-start rounded-full px-2.5 py-1 text-xs font-medium ${chipColor[t.priority]}`}
+      >
+        {t.priority}
+      </span>
+      <span
+        className={`text-sm ${isOverdue(t) ? "font-medium text-red-600" : "text-stone-500"}`}
+      >
+        {isOverdue(t) ? "Overdue · " : ""}
+        {formatDate(t.dueDate)}
+      </span>
+      <Owner name={t.owner} />
+      <div className="w-36 md:w-full">
+        <StatusControl t={t} canStatus={canStatus} onStatus={onStatus} />
+      </div>
+      <div className="justify-self-end">
+        <Actions t={t} canEdit={canEdit} onEdit={onEdit} onDelete={onDelete} />
+      </div>
+    </div>
+  );
+}
+
+function TaskList({ title, tasks, action, ...p }) {
+  return (
+    <div className={box}>
+      <div className="flex items-center justify-between border-b border-[#EFEDEA] px-5 py-4">
+        <h3 className="font-semibold text-[#262626]">{title}</h3>
+        {action}
+      </div>
+      {tasks.length > 0 && (
+        <div
+          className={`hidden gap-x-4 border-b border-[#EFEDEA] bg-stone-50 px-5 py-2 text-xs font-medium text-stone-500 md:grid md:items-center ${cols}`}
+        >
+          <span />
+          <span>Task</span>
+          <span>Priority</span>
+          <span>Due</span>
+          <span>Owner</span>
+          <span>Status</span>
+          <span />
+        </div>
+      )}
       {tasks.length === 0 ? (
-        <p className="p-6 text-stone-500">
-          No tasks here yet. Create one from the Dashboard.
+        <p className="p-8 text-center text-stone-500">
+          No tasks yet. Use “New task” to add the first one.
         </p>
       ) : (
-        <table className="w-full min-w-[900px] text-left">
-          <thead className="text-stone-500">
-            <tr>
-              <th className="p-4 whitespace-nowrap">Task</th>
-              <th className="pr-3 whitespace-nowrap">Project</th>
-              <th className="pr-3 whitespace-nowrap">Assigned to</th>
-              <th className="pr-3 whitespace-nowrap">Due</th>
-              <th className="pr-3 whitespace-nowrap">Priority</th>
-              <th className="pr-3 whitespace-nowrap">Status</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {tasks.map((t) => (
-              <tr key={t.id} className="border-t border-[#E0DEDA] align-top">
-                <td className="max-w-xs p-4">
-                  <p className="font-medium text-[#262626]">{t.title}</p>
-                  <p className="mt-1 text-sm text-stone-500">{t.description}</p>
-                </td>
-                <td className="py-4 pr-3">{t.project}</td>
-                <td className="py-4 pr-3">{t.owner}</td>
-                <td className="whitespace-nowrap py-4 pr-3">
-                  {formatDate(t.dueDate)}
-                </td>
-                <td className="py-4 pr-3">
-                  <span
-                    className={`rounded px-2 py-1 text-sm font-medium ${chipColor[t.priority]}`}
-                  >
-                    {t.priority}
-                  </span>
-                </td>
-                <td className="py-4 pr-3">
-                  <select
-                    value={t.status}
-                    onChange={(e) => onStatus(t.id, e.target.value)}
-                    className="rounded border border-[#E0DEDA] px-2 py-1"
-                  >
-                    {statuses.map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </select>
-                </td>
-                <td className="whitespace-nowrap py-4 pr-4">
-                  <button
-                    onClick={() => onEdit(t)}
-                    className="mr-3 text-sm font-medium text-[#262626] hover:underline"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    onClick={() => onDelete(t.id)}
-                    className="text-sm font-medium text-red-600 hover:underline"
-                  >
-                    Delete
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        tasks.map((t) => <TaskRow key={t.id} t={t} {...p} />)
       )}
     </div>
   );
 }
 
+function TaskCard({ t, canEdit, canStatus, onStatus, onEdit, onDelete }) {
+  return (
+    <div
+      className={`rounded-lg border border-[#E7E5E4] border-l-4 bg-white p-4 shadow-sm ${priorityEdge[t.priority]}`}
+    >
+      <p className="font-medium text-[#262626]">{t.title}</p>
+      {t.description && (
+        <p className="mt-1 line-clamp-2 text-sm text-stone-500">
+          {t.description}
+        </p>
+      )}
+      <p className="mt-3 text-xs text-stone-500">
+        {t.project} ·{" "}
+        <span className={isOverdue(t) ? "font-medium text-red-600" : ""}>
+          {isOverdue(t) ? "Overdue · " : ""}
+          {formatDate(t.dueDate)}
+        </span>
+      </p>
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <Owner name={t.owner} />
+        <div className="w-36 shrink-0">
+          <StatusControl t={t} canStatus={canStatus} onStatus={onStatus} />
+        </div>
+      </div>
+      {canEdit(t) && (
+        <div className="mt-3 border-t border-[#EFEDEA] pt-3">
+          <span className="flex gap-3 text-sm font-medium">
+            <button
+              onClick={() => onEdit(t)}
+              className="text-stone-600 hover:text-[#262626] hover:underline"
+            >
+              Edit
+            </button>
+            <button
+              onClick={() => onDelete(t.id)}
+              className="text-red-600 hover:underline"
+            >
+              Delete
+            </button>
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Board({ tasks, ...p }) {
+  return (
+    <div className="grid gap-4 lg:grid-cols-3">
+      {statuses.map((s) => {
+        const list = tasks.filter((t) => t.status === s);
+        return (
+          <div key={s} className="rounded-xl bg-[#EAE8E4] p-3">
+            <div className="mb-3 flex items-center justify-between px-1">
+              <span className="flex items-center gap-2 font-semibold text-[#262626]">
+                <span className={`h-2.5 w-2.5 rounded-full ${statusDot[s]}`} />
+                {s}
+              </span>
+              <span className="rounded-full bg-white px-2.5 py-0.5 text-sm">
+                {list.length}
+              </span>
+            </div>
+            <div className="space-y-3">
+              {list.length === 0 && (
+                <p className="py-6 text-center text-sm text-stone-500">
+                  Nothing here
+                </p>
+              )}
+              {list.map((t) => (
+                <TaskCard key={t.id} t={t} {...p} />
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 const fileSize = (b) =>
-  b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`;
+  b >= 1048576
+    ? `${(b / 1048576).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(b / 1024))} KB`;
 const fileKind = (t = "") =>
-  t.startsWith("image/") ? "Image"
-  : t.includes("pdf") ? "PDF"
-  : t.includes("word") ? "Word document"
-  : t.includes("sheet") || t.includes("excel") ? "Spreadsheet"
-  : "File";
+  t.startsWith("image/")
+    ? "Image"
+    : t.includes("pdf")
+      ? "PDF"
+      : t.includes("word")
+        ? "Word document"
+        : t.includes("sheet") || t.includes("excel")
+          ? "Spreadsheet"
+          : "File";
+
+const aiPrompts = [
+  "Summarize my tasks",
+  "What is overdue?",
+  "What should I do first?",
+];
+
+function AiAssistant() {
+  const [msgs, setMsgs] = useState([]);
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const ask = async (text) => {
+    const question = (text ?? q).trim();
+    if (!question || busy) return;
+    setMsgs((m) => [...m, { role: "user", text: question }]);
+    setQ("");
+    setBusy(true);
+    try {
+      const res = await authFetch("/ai/ask", {
+        method: "POST",
+        body: JSON.stringify({ question }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(
+          d.message || d.error || `The assistant could not answer (server error ${res.status}).`,
+        );
+      setMsgs((m) => [...m, { role: "ai", text: d.answer }]);
+    } catch (err) {
+      setMsgs((m) => [
+        ...m,
+        { role: "error", text: err.message || "Something went wrong." },
+      ]);
+    }
+    setBusy(false);
+  };
+
+  return (
+    <div className={`${box} max-w-3xl`}>
+      <div className="flex items-center gap-3 border-b border-[#EFEDEA] px-5 py-4">
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#9B2C3F]/10 text-[#9B2C3F]">
+          <Icon
+            d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"
+            className="h-5 w-5"
+          />
+        </span>
+        <div>
+          <h3 className="font-semibold text-[#262626]">AI assistant</h3>
+          <p className="text-sm text-stone-500">
+            Ask about your team's tasks, deadlines and priorities.
+          </p>
+        </div>
+      </div>
+
+      <div className="min-h-[260px] space-y-3 px-5 py-5">
+        {msgs.length === 0 && (
+          <div>
+            <p className="text-stone-500">Try one of these:</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {aiPrompts.map((p) => (
+                <button
+                  key={p}
+                  onClick={() => ask(p)}
+                  className="rounded-full border border-[#D6D3D1] bg-white px-4 py-1.5 text-sm font-medium text-[#262626] hover:bg-stone-50"
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {msgs.map((m, i) => (
+          <div
+            key={i}
+            className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
+          >
+            <p
+              className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 ${
+                m.role === "user"
+                  ? "bg-[#262626] text-white"
+                  : m.role === "error"
+                    ? "border border-red-200 bg-red-50 text-red-700"
+                    : "bg-stone-100 text-[#262626]"
+              }`}
+            >
+              {m.text}
+            </p>
+          </div>
+        ))}
+        {busy && <p className="text-sm text-stone-500">Thinking...</p>}
+      </div>
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          ask();
+        }}
+        className="flex gap-3 border-t border-[#EFEDEA] p-4"
+      >
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          maxLength={500}
+          placeholder="Ask something about your tasks"
+          aria-label="Ask the AI assistant"
+          className={input}
+        />
+        <Button type="submit" disabled={busy || !q.trim()} className={`${btn} h-11 px-6`}>
+          Ask
+        </Button>
+      </form>
+    </div>
+  );
+}
+
+const slug = (v) => v.toLowerCase().replace(/\s+/g, "-");
+const allViews = [...nav, "Users"];
+const viewFromPath = () =>
+  allViews.find((v) => slug(v) === window.location.pathname.split("/")[2]) ||
+  "Dashboard";
 
 function Dashboard({ user, onLogout }) {
   const [tasks, setTasks] = useState([]);
@@ -880,33 +1355,62 @@ function Dashboard({ user, onLogout }) {
   const [apiError, setApiError] = useState("");
   const [form, setForm] = useState(emptyForm);
   const [errors, setErrors] = useState({});
-  const [view, setView] = useState("Dashboard");
+  const [view, setViewState] = useState(viewFromPath);
+  const setView = (v) => {
+    setViewState(v);
+    const path = v === "Dashboard" ? "/dashboard" : `/dashboard/${slug(v)}`;
+    if (window.location.pathname !== path) window.history.pushState({}, "", path);
+  };
+  useEffect(() => {
+    const onPop = () => setViewState(viewFromPath());
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
   const [files, setFiles] = useState([]);
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [team, setTeam] = useState([]);
   const [mf, setMf] = useState({ name: "", email: "", role: "Member" });
+  const [users, setUsers] = useState([]);
+  const [formOpen, setFormOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [pf, setPf] = useState("All");
   const people = ["Unassigned", user?.name, ...team.map((m) => m.name)].filter(
     Boolean,
   );
 
+  const isManager = user?.role === "manager";
+  const isPriv = isManager;
+  const canEdit = (t) => isPriv || t.createdBy === user?.id;
+  const canStatus = (t) => canEdit(t) || t.owner === user?.name;
+  const canDeleteDoc = (f) => isPriv || f.uploadedBy === user?.id;
+  const navItems = isManager ? [...nav, "Users"] : nav;
+
   useEffect(() => {
-    fetch(`${API}/tasks`)
+    authFetch("/tasks")
       .then((r) => r.json())
       .then((data) => setTasks(Array.isArray(data) ? data : []))
       .catch(() =>
         setApiError("Cannot reach the server. Start the backend on port 5000."),
       )
       .finally(() => setLoading(false));
-    fetch(`${API}/members`)
+    authFetch("/members")
       .then((r) => r.json())
       .then((d) => Array.isArray(d) && setTeam(d))
       .catch(() => {});
-      fetch(`${API}/documents`)
+    authFetch("/documents")
       .then((r) => r.json())
       .then((d) => Array.isArray(d) && setFiles(d))
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!isManager) return;
+    authFetch("/users")
+      .then((r) => r.json())
+      .then((d) => Array.isArray(d) && setUsers(d))
+      .catch(() => {});
+  }, [isManager]);
 
   const change = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
@@ -921,20 +1425,21 @@ function Dashboard({ user, onLogout }) {
     });
     setEditingId(t.id);
     setErrors({});
-    setView("Dashboard");
-    setTimeout(
-      () =>
-        document
-          .getElementById("task-form")
-          ?.scrollIntoView({ behavior: "smooth" }),
-      50,
-    );
+    setFormOpen(true);
   };
 
   const cancelEdit = () => {
     setEditingId(null);
     setForm(emptyForm);
     setErrors({});
+    setFormOpen(false);
+  };
+
+  const openNew = () => {
+    setForm(emptyForm);
+    setEditingId(null);
+    setErrors({});
+    setFormOpen(true);
   };
 
   const addTask = async (e) => {
@@ -947,16 +1452,20 @@ function Dashboard({ user, onLogout }) {
     if (Object.keys(found).length) return;
     setSaving(true);
     try {
-      const url = editingId ? `${API}/tasks/${editingId}` : `${API}/tasks`;
-      const res = await fetch(url, {
+      const url = editingId ? `/tasks/${editingId}` : "/tasks";
+      const res = await authFetch(url, {
         method: editingId ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
           title: form.title.trim(),
           description: form.description.trim(),
         }),
       });
+      if (res.status === 403) {
+        setApiError("You can only edit your own tasks.");
+        setSaving(false);
+        return;
+      }
       if (!res.ok) throw new Error();
       const saved = await res.json();
       setTasks(
@@ -966,6 +1475,7 @@ function Dashboard({ user, onLogout }) {
       );
       setForm(emptyForm);
       setEditingId(null);
+      setFormOpen(false);
       setApiError("");
     } catch {
       setApiError(
@@ -977,9 +1487,8 @@ function Dashboard({ user, onLogout }) {
 
   const changeStatus = async (id, status) => {
     try {
-      const res = await fetch(`${API}/tasks/${id}`, {
+      const res = await authFetch(`/tasks/${id}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
       });
       if (!res.ok) throw new Error();
@@ -993,7 +1502,7 @@ function Dashboard({ user, onLogout }) {
   const deleteTask = async (id) => {
     if (!window.confirm("Delete this task?")) return;
     try {
-      const res = await fetch(`${API}/tasks/${id}`, { method: "DELETE" });
+      const res = await authFetch(`/tasks/${id}`, { method: "DELETE" });
       if (!res.ok) throw new Error();
       setTasks(tasks.filter((t) => t.id !== id));
       if (editingId === id) cancelEdit();
@@ -1006,9 +1515,8 @@ function Dashboard({ user, onLogout }) {
     e.preventDefault();
     if (!mf.name.trim()) return;
     try {
-      const res = await fetch(`${API}/members`, {
+      const res = await authFetch("/members", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(mf),
       });
       if (!res.ok) throw new Error();
@@ -1022,7 +1530,7 @@ function Dashboard({ user, onLogout }) {
   const deleteMember = async (id) => {
     if (!window.confirm("Remove this member?")) return;
     try {
-      const res = await fetch(`${API}/members/${id}`, { method: "DELETE" });
+      const res = await authFetch(`/members/${id}`, { method: "DELETE" });
       if (!res.ok) throw new Error();
       setTeam(team.filter((m) => m.id !== id));
     } catch {
@@ -1030,80 +1538,178 @@ function Dashboard({ user, onLogout }) {
     }
   };
 
-  const addFiles = async (list) => {
-  for (const f of Array.from(list)) {
-    if (f.size > 10 * 1024 * 1024) {
-      setApiError(`${f.name} is larger than 10 MB.`);
-      continue;
-    }
-    const fd = new FormData();
-    fd.append("file", f);
-    fd.append("uploadedBy", user?.id || user?._id || "");
-    fd.append("uploadedByName", user?.name || "");
+  const changeRole = async (id, role) => {
     try {
-      const res = await fetch(`${API}/documents`, { method: "POST", body: fd });
-      if (!res.ok) throw new Error();
-      const doc = await res.json();
-      setFiles((prev) => [doc, ...prev]);
-    } catch {
-      setApiError(`Could not upload ${f.name}.`);
+      const res = await authFetch(`/users/${id}/role`, {
+        method: "PUT",
+        body: JSON.stringify({ role }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.message);
+      setUsers(users.map((u) => (u.id === id ? d : u)));
+      setApiError("");
+    } catch (err) {
+      setApiError(err.message || "Could not change the role.");
     }
-  }
-};
+  };
 
-const removeFile = async (id) => {
-  if (!window.confirm("Delete this document?")) return;
-  try {
-    const res = await fetch(`${API}/documents/${id}`, { method: "DELETE" });
-    if (!res.ok) throw new Error();
-    setFiles((prev) => prev.filter((x) => x.id !== id));
-  } catch {
-    setApiError("Could not delete the document.");
-  }
-};
+  const deleteUser = async (id) => {
+    if (!window.confirm("Delete this user? They will be logged out.")) return;
+    try {
+      const res = await authFetch(`/users/${id}`, { method: "DELETE" });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.message);
+      setUsers(users.filter((u) => u.id !== id));
+      setApiError("");
+    } catch (err) {
+      setApiError(err.message || "Could not delete the user.");
+    }
+  };
+
+  const addFiles = async (list) => {
+    for (const f of Array.from(list)) {
+      if (f.size > 10 * 1024 * 1024) {
+        setApiError(`${f.name} is larger than 10 MB.`);
+        continue;
+      }
+      const fd = new FormData();
+      fd.append("file", f);
+      try {
+        const res = await authFetch("/documents", { method: "POST", body: fd });
+        if (!res.ok) {
+          const d = await res.json().catch(() => ({}));
+          throw new Error(d.message);
+        }
+        const doc = await res.json();
+        setFiles((prev) => [doc, ...prev]);
+      } catch (err) {
+        setApiError(err.message || `Could not upload ${f.name}.`);
+      }
+    }
+  };
+
+  const removeFile = async (id) => {
+    if (!window.confirm("Delete this document?")) return;
+    try {
+      const res = await authFetch(`/documents/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error();
+      setFiles((prev) => prev.filter((x) => x.id !== id));
+    } catch {
+      setApiError("Could not delete the document.");
+    }
+  };
 
   const count = (key, value) => tasks.filter((t) => t[key] === value).length;
   const recent = tasks.slice(0, 6);
   const percent = (n, total) => (total ? Math.round((n / total) * 100) : 0);
 
+  const done = count("status", "Completed");
+  const overdue = tasks.filter(isOverdue).length;
+  const completion = percent(done, tasks.length);
   const statCards = [
-    ["Total tasks", tasks.length],
-    ["Pending", count("status", "Pending")],
-    ["In progress", count("status", "In progress")],
-    ["Completed", count("status", "Completed")],
+    [
+      "Open tasks",
+      tasks.length - done,
+      "bg-stone-400",
+      `${count("status", "Pending")} not started`,
+    ],
+    [
+      "In progress",
+      count("status", "In progress"),
+      "bg-amber-500",
+      "being worked on",
+    ],
+    ["Overdue", overdue, "bg-red-600", "past the due date"],
+    ["Completed", done, "bg-emerald-600", `${completion}% of all tasks`],
   ];
+  const firstName = user?.name?.split(" ")[0] || "there";
+  const hour = new Date().getHours();
+  const greeting =
+    hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const title = view === "Dashboard" ? `${greeting}, ${firstName}` : view;
+  const subtitle =
+    view === "Dashboard"
+      ? new Date().toLocaleDateString("en-IN", {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        })
+      : "";
+  const myTasks = tasks.filter((t) => t.owner === user?.name);
+  const shown = tasks.filter(
+    (t) =>
+      (pf === "All" || t.priority === pf) &&
+      `${t.title} ${t.description} ${t.project} ${t.owner}`
+        .toLowerCase()
+        .includes(q.toLowerCase()),
+  );
+  const tp = {
+    canEdit,
+    canStatus,
+    onStatus: changeStatus,
+    onEdit: startEdit,
+    onDelete: deleteTask,
+  };
 
   return (
-    <div className="min-h-screen bg-[#F4F4F2] text-base text-[#52525B]">
-      <header className="flex items-center justify-between border-b border-[#E0DEDA] bg-white px-6 py-4">
-        <h1 className="text-xl font-bold text-[#262626]">PulseWorks</h1>
-        <div className="flex items-center gap-4">
-          <span>{user?.name || "Admin"}</span>
+    <div className="flex min-h-screen bg-[#F4F4F2] text-base text-[#52525B]">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col bg-[#262626] text-stone-300 md:flex">
+        <div className="flex items-center gap-3 px-6 py-6">
+<Logo light />
+        </div>
+        <nav className="flex-1 space-y-1 overflow-y-auto px-3">
+          {navItems.map((item) => (
+            <button
+              key={item}
+              onClick={() => setView(item)}
+              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition hover:bg-white/10 hover:text-white ${view === item ? "bg-white/10 font-semibold text-white shadow-[inset_3px_0_0_#9B2C3F]" : ""}`}
+            >
+              <Icon d={navIcon[item]} className="h-5 w-5" />
+              {item}
+            </button>
+          ))}
+        </nav>
+        <div className="m-3 rounded-xl bg-white/5 p-4">
+          <div className="flex items-center gap-3">
+            <Avatar name={user?.name} className="bg-[#9B2C3F]" />
+            <div className="min-w-0">
+              <p className="truncate font-medium text-white">{user?.name}</p>
+              <p className="text-xs capitalize text-stone-400">{user?.role}</p>
+            </div>
+          </div>
           <button
             onClick={onLogout}
-            className="rounded border border-[#E0DEDA] px-3 py-1.5 text-sm font-medium text-[#262626] hover:bg-[#F4F4F2]"
+            className="mt-3 w-full rounded-lg border border-white/15 py-2 text-sm font-medium text-white hover:bg-white/10"
           >
             Logout
           </button>
         </div>
-      </header>
+      </aside>
 
-      <div className="flex">
-        <aside className="hidden min-h-screen w-56 border-r border-[#E0DEDA] bg-white py-4 md:block">
-          {nav.map((item) => (
-            <button
-              key={item}
-              onClick={() => setView(item)}
-              className={`block w-full px-6 py-2.5 text-left hover:bg-[#F4F4F2] ${view === item ? "border-l-4 border-[#9B2C3F] bg-[#F4F4F2] font-semibold text-[#262626]" : ""}`}
-            >
-              {item}
-            </button>
-          ))}
-        </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex items-center justify-between bg-[#262626] px-4 py-3 text-white md:hidden">
+          <Logo light />
+          <button
+            onClick={onLogout}
+            className="rounded border border-white/20 px-3 py-1 text-sm"
+          >
+            Logout
+          </button>
+        </div>
+        <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-[#E7E5E4] bg-[#F4F4F2]/90 px-6 py-4 backdrop-blur md:px-8">
+          <div>
+            <h1 className="text-2xl font-bold text-[#262626]">{title}</h1>
+            {subtitle && <p className="text-sm text-stone-500">{subtitle}</p>}
+          </div>
+          <Button onClick={openNew} className={`${btn} h-11 px-5 text-base`}>
+            + New task
+          </Button>
+        </header>
 
-        <main className="min-w-0 flex-1 space-y-5 p-6">
+        <main className="min-w-0 flex-1 space-y-6 p-6 md:p-8">
           <div className="flex gap-2 overflow-x-auto md:hidden">
-            {nav.map((item) => (
+            {navItems.map((item) => (
               <button
                 key={item}
                 onClick={() => setView(item)}
@@ -1114,70 +1720,165 @@ const removeFile = async (id) => {
             ))}
           </div>
 
-          <h2 className="text-2xl font-bold text-[#262626]">{view}</h2>
           {apiError && <ErrorBox message={apiError} />}
           {loading && <p>Loading tasks...</p>}
 
           {view === "Dashboard" && (
             <>
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                {statCards.map(([name, n]) => (
+                {statCards.map(([name, n, dotColor, hint]) => (
                   <div key={name} className={`${box} p-5`}>
-                    <p className="text-sm text-stone-500">{name}</p>
-                    <p className="mt-1 text-3xl font-bold text-[#262626]">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-medium text-stone-500">
+                        {name}
+                      </p>
+                      <span
+                        className={`h-2.5 w-2.5 rounded-full ${dotColor}`}
+                      />
+                    </div>
+                    <p
+                      className={`mt-3 text-3xl font-bold ${name === "Overdue" && n > 0 ? "text-red-600" : "text-[#262626]"}`}
+                    >
                       {n}
                     </p>
+                    <p className="mt-1 text-sm text-stone-500">{hint}</p>
                   </div>
                 ))}
               </div>
 
-              <div className="grid gap-5 xl:grid-cols-3">
+              <div className="grid gap-6 xl:grid-cols-3">
                 <div className="xl:col-span-2">
-                  <TaskTable
+                  <TaskList
                     title="Recent tasks"
                     tasks={recent}
-                    onStatus={changeStatus}
-                    onDelete={deleteTask}
-                    onEdit={startEdit}
+                    action={
+                      <button
+                        onClick={() => setView("All tasks")}
+                        className={`text-sm ${link}`}
+                      >
+                        View all
+                      </button>
+                    }
+                    {...tp}
                   />
                 </div>
-                <div className={`${box} p-4`}>
-                  <h3 className="mb-4 font-semibold text-[#262626]">
-                    Tasks by priority
-                  </h3>
-                  {priorities.map((p) => {
-                    const n = count("priority", p);
-                    return (
-                      <div key={p} className="mb-4 flex items-center gap-3">
-                        <span className="w-16">{p}</span>
-                        <div className="h-3 flex-1 rounded bg-stone-100">
-                          <div
-                            className={`h-3 rounded ${barColor[p]}`}
-                            style={{ width: `${percent(n, tasks.length)}%` }}
-                          />
+                <div className="space-y-6">
+                  <div className={`${box} p-5`}>
+                    <h3 className="font-semibold text-[#262626]">
+                      Overall progress
+                    </h3>
+                    <p className="mt-3 text-3xl font-bold text-[#262626]">
+                      {completion}%
+                    </p>
+                    <div className="mt-3 h-2.5 rounded-full bg-stone-100">
+                      <div
+                        className="h-2.5 rounded-full bg-[#9B2C3F]"
+                        style={{ width: `${completion}%` }}
+                      />
+                    </div>
+                    <p className="mt-2 text-sm text-stone-500">
+                      {done} of {tasks.length} tasks completed
+                    </p>
+                  </div>
+                  <div className={`${box} p-5`}>
+                    <h3 className="mb-4 font-semibold text-[#262626]">
+                      Tasks by priority
+                    </h3>
+                    {priorities.map((p) => {
+                      const n = count("priority", p);
+                      return (
+                        <div
+                          key={p}
+                          className="mb-3 flex items-center gap-3 last:mb-0"
+                        >
+                          <span className="w-16 text-sm">{p}</span>
+                          <div className="h-2.5 flex-1 rounded-full bg-stone-100">
+                            <div
+                              className={`h-2.5 rounded-full ${barColor[p]}`}
+                              style={{
+                                width: `${percent(n, tasks.length)}%`,
+                              }}
+                            />
+                          </div>
+                          <span className="w-5 text-right text-sm">{n}</span>
                         </div>
-                        <span className="w-5 text-right">{n}</span>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
+            </>
+          )}
 
+          {view === "All tasks" && (
+            <>
+              <div className="flex flex-wrap items-center gap-3">
+                <input
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="Search tasks, projects or people"
+                  aria-label="Search tasks"
+                  className={`${input} max-w-sm`}
+                />
+                <div className="flex gap-2">
+                  {["All", ...priorities].map((p) => (
+                    <button
+                      key={p}
+                      onClick={() => setPf(p)}
+                      className={`rounded-full border px-4 py-1.5 text-sm font-medium ${pf === p ? "border-[#262626] bg-[#262626] text-white" : "border-[#D6D3D1] bg-white hover:bg-stone-50"}`}
+                    >
+                      {p}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {tasks.length === 0 ? (
+                <div className={`${box} p-10 text-center`}>
+                  <p className="font-semibold text-[#262626]">No tasks yet</p>
+                  <p className="mt-1 text-stone-500">
+                    Create the first task for your team.
+                  </p>
+                  <Button onClick={openNew} className={`${btn} mt-5 h-11 px-6`}>
+                    + New task
+                  </Button>
+                </div>
+              ) : (
+                <Board tasks={shown} {...tp} />
+              )}
+            </>
+          )}
+
+          {view === "My tasks" && (
+            <>
+              <p className="text-stone-500">
+                {myTasks.length} {myTasks.length === 1 ? "task is" : "tasks are"}{" "}
+                assigned to you.
+              </p>
+              <Board tasks={myTasks} {...tp} />
+            </>
+          )}
+
+          {formOpen && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={editingId ? "Edit task" : "Create a task"}
+              onMouseDown={(e) => e.target === e.currentTarget && cancelEdit()}
+              className="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-[#262626]/60 p-4"
+            >
               <form
-                id="task-form"
                 onSubmit={addTask}
-                className={`${box} max-w-3xl p-6`}
                 noValidate
+                className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl md:p-8"
               >
-                <h3 className="text-lg font-semibold text-[#262626]">
+                <h3 className="text-xl font-bold text-[#262626]">
                   {editingId ? "Edit task" : "Create a task"}
                 </h3>
                 <p className="mt-1 text-stone-500">
                   Add enough detail that the person assigned knows what to do
                   and how urgent it is.
                 </p>
-
-                <div className="mt-5 grid gap-5 sm:grid-cols-2">
+                <div className="mt-6 grid gap-5 sm:grid-cols-2">
                   <div className="sm:col-span-2">
                     <label className={label} htmlFor="title">
                       Task title
@@ -1189,6 +1890,7 @@ const removeFile = async (id) => {
                       onChange={change}
                       className={input}
                       placeholder="For example: Build the document upload page"
+                      autoFocus
                     />
                     {errors.title && (
                       <p className="mt-1 text-sm text-red-600">
@@ -1196,7 +1898,6 @@ const removeFile = async (id) => {
                       </p>
                     )}
                   </div>
-
                   <div className="sm:col-span-2">
                     <label className={label} htmlFor="description">
                       Description
@@ -1217,7 +1918,6 @@ const removeFile = async (id) => {
                       </span>
                     </div>
                   </div>
-
                   <div>
                     <label className={label} htmlFor="priority">
                       Priority
@@ -1237,7 +1937,6 @@ const removeFile = async (id) => {
                       {priorityHint[form.priority]}
                     </p>
                   </div>
-
                   <div>
                     <label className={label} htmlFor="dueDate">
                       Due date
@@ -1251,7 +1950,6 @@ const removeFile = async (id) => {
                       className={input}
                     />
                   </div>
-
                   <div>
                     <label className={label} htmlFor="project">
                       Project
@@ -1268,7 +1966,6 @@ const removeFile = async (id) => {
                       ))}
                     </select>
                   </div>
-
                   <div>
                     <label className={label} htmlFor="owner">
                       Assign to
@@ -1286,8 +1983,15 @@ const removeFile = async (id) => {
                     </select>
                   </div>
                 </div>
-
-                <div className="mt-6 flex gap-3">
+                <div className="mt-8 flex justify-end gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={cancelEdit}
+                    className="h-11 px-6 text-base"
+                  >
+                    Cancel
+                  </Button>
                   <Button
                     type="submit"
                     disabled={saving}
@@ -1296,39 +2000,19 @@ const removeFile = async (id) => {
                     {saving
                       ? "Saving..."
                       : editingId
-                        ? "Update task"
+                        ? "Save changes"
                         : "Create task"}
                   </Button>
-                  {editingId && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={cancelEdit}
-                      className="h-11 px-6 text-base"
-                    >
-                      Cancel
-                    </Button>
-                  )}
                 </div>
               </form>
-            </>
-          )}
-
-          {view === "My tasks" && (
-            <TaskTable
-              title={`Tasks assigned to you (${tasks.filter((t) => t.owner === user?.name).length})`}
-              tasks={tasks.filter((t) => t.owner === user?.name)}
-              onStatus={changeStatus}
-              onDelete={deleteTask}
-              onEdit={startEdit}
-            />
+            </div>
           )}
 
           {view === "Projects" && (
             <div className="grid gap-5 md:grid-cols-2">
               {projects.map((p) => {
                 const list = tasks.filter((t) => t.project === p);
-                const done = list.filter(
+                const doneCount = list.filter(
                   (t) => t.status === "Completed",
                 ).length;
                 return (
@@ -1337,12 +2021,12 @@ const removeFile = async (id) => {
                       {p}
                     </h3>
                     <p className="mt-1 text-sm text-stone-500">
-                      {list.length} tasks, {done} completed
+                      {list.length} tasks, {doneCount} completed
                     </p>
                     <div className="mt-4 h-2 rounded bg-stone-100">
                       <div
                         className="h-2 rounded bg-[#9B2C3F]"
-                        style={{ width: `${percent(done, list.length)}%` }}
+                        style={{ width: `${percent(doneCount, list.length)}%` }}
                       />
                     </div>
                     <ul className="mt-4 space-y-1 text-sm">
@@ -1363,40 +2047,35 @@ const removeFile = async (id) => {
 
           {view === "Team members" && (
             <>
-              <form
-                onSubmit={addMember}
-                className={`${box} grid max-w-3xl gap-4 p-5 sm:grid-cols-4`}
-              >
-                <input
-                  className={input}
-                  placeholder="Name"
-                  value={mf.name}
-                  onChange={(e) => setMf({ ...mf, name: e.target.value })}
-                />
-                <input
-                  className={input}
-                  placeholder="Email"
-                  type="email"
-                  value={mf.email}
-                  onChange={(e) => setMf({ ...mf, email: e.target.value })}
-                />
-                <select
-                  className={input}
-                  value={mf.role}
-                  onChange={(e) => setMf({ ...mf, role: e.target.value })}
+              {isManager && (
+                <form
+                  onSubmit={addMember}
+                  className={`${box} grid max-w-3xl gap-4 p-5 sm:grid-cols-3`}
                 >
-                  <option>Member</option>
-                  <option>Manager</option>
-                  <option>Admin</option>
-                </select>
-                <Button type="submit" className={`${btn} h-11`}>
-                  Add member
-                </Button>
-              </form>
+                  <input
+                    className={input}
+                    placeholder="Name"
+                    value={mf.name}
+                    onChange={(e) => setMf({ ...mf, name: e.target.value })}
+                  />
+                  <input
+                    className={input}
+                    placeholder="Email"
+                    type="email"
+                    value={mf.email}
+                    onChange={(e) => setMf({ ...mf, email: e.target.value })}
+                  />
+                  <Button type="submit" className={`${btn} h-11`}>
+                    Add member
+                  </Button>
+                </form>
+              )}
               <div className="grid gap-5 md:grid-cols-3">
                 {team.length === 0 && (
                   <p className="text-stone-500">
-                    No team members yet. Add the first one above.
+                    {isManager
+                      ? "No team members yet. Add the first one above."
+                      : "No team members yet."}
                   </p>
                 )}
                 {team.map((m) => {
@@ -1418,12 +2097,14 @@ const removeFile = async (id) => {
                         {list.filter((t) => t.status === "Completed").length}{" "}
                         completed
                       </p>
-                      <button
-                        onClick={() => deleteMember(m.id)}
-                        className="mt-3 text-sm font-medium text-red-600 hover:underline"
-                      >
-                        Remove
-                      </button>
+                      {isManager && (
+                        <button
+                          onClick={() => deleteMember(m.id)}
+                          className="mt-3 text-sm font-medium text-red-600 hover:underline"
+                        >
+                          Remove
+                        </button>
+                      )}
                     </div>
                   );
                 })}
@@ -1432,67 +2113,162 @@ const removeFile = async (id) => {
           )}
 
           {view === "Documents" && (
-  <div className="max-w-3xl space-y-5">
-    <label
-      htmlFor="file-input"
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => { e.preventDefault(); addFiles(e.dataTransfer.files); }}
-      className={`${box} flex cursor-pointer flex-col items-center border-dashed px-6 py-10 text-center hover:bg-stone-50`}
-    >
-      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#9B2C3F]/10 text-[#9B2C3F]">
-        <Icon d="M12 16V4M7 9l5-5 5 5M4 20h16" />
-      </span>
-      <p className="mt-4 font-semibold text-[#262626]">Drop files here or click to browse</p>
-      <p className="mt-1 text-sm text-stone-500">PDF, Word, Excel and images up to 10 MB</p>
-      <input
-        id="file-input"
-        type="file"
-        multiple
-        className="hidden"
-        onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }}
-      />
-    </label>
-
-    <div className={box}>
-      <h3 className="border-b border-[#E0DEDA] p-4 font-semibold text-[#262626]">
-        Project documents ({files.length})
-      </h3>
-      {files.length === 0 ? (
-        <p className="p-6 text-stone-500">No documents yet. Upload your first file above.</p>
-      ) : (
-        <ul className="divide-y divide-[#E0DEDA]">
-          {files.map((f, i) => (
-            <li key={f.id || i} className="flex items-center gap-4 p-4">
-              {f.type?.startsWith("image/") ? (
-                <img src={f.url} alt={f.name} className="h-12 w-12 rounded object-cover" />
-              ) : (
-                <span className="flex h-12 w-12 items-center justify-center rounded bg-stone-100 text-stone-500">
-                  <Icon d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6" />
-                </span>
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium text-[#262626]">{f.name}</p>
-                <p className="text-sm text-stone-500">
-                  {fileKind(f.type)} · {fileSize(f.size)}
-                  {f.createdAt && ` · ${formatDate(f.createdAt)}`}
-                </p>
-              </div>
-              <a href={f.url} target="_blank" rel="noreferrer" className="text-sm font-medium text-[#262626] hover:underline">
-                Open
-              </a>
-              <button
-                onClick={() => removeFile(f.id)}
-                className="text-sm font-medium text-red-600 hover:underline"
+            <div className="max-w-3xl space-y-5">
+              <label
+                htmlFor="file-input"
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  addFiles(e.dataTransfer.files);
+                }}
+                className={`${box} flex cursor-pointer flex-col items-center border-dashed px-6 py-10 text-center hover:bg-stone-50`}
               >
-                Remove
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  </div>
-)}
+                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#9B2C3F]/10 text-[#9B2C3F]">
+                  <Icon d="M12 16V4M7 9l5-5 5 5M4 20h16" />
+                </span>
+                <p className="mt-4 font-semibold text-[#262626]">
+                  Drop files here or click to browse
+                </p>
+                <p className="mt-1 text-sm text-stone-500">
+                  PDF, Word, Excel and images up to 10 MB
+                </p>
+                <input
+                  id="file-input"
+                  type="file"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => {
+                    addFiles(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+
+              <div className={box}>
+                <h3 className="border-b border-[#E0DEDA] p-4 font-semibold text-[#262626]">
+                  Project documents ({files.length})
+                </h3>
+                {files.length === 0 ? (
+                  <p className="p-6 text-stone-500">
+                    No documents yet. Upload your first file above.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-[#E0DEDA]">
+                    {files.map((f, i) => (
+                      <li
+                        key={f.id || i}
+                        className="flex items-center gap-4 p-4"
+                      >
+                        {f.type?.startsWith("image/") ? (
+                          <img
+                            src={f.url}
+                            alt={f.name}
+                            className="h-12 w-12 rounded object-cover"
+                          />
+                        ) : (
+                          <span className="flex h-12 w-12 items-center justify-center rounded bg-stone-100 text-stone-500">
+                            <Icon d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6" />
+                          </span>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium text-[#262626]">
+                            {f.name}
+                          </p>
+                          <p className="text-sm text-stone-500">
+                            {fileKind(f.type)} · {fileSize(f.size)}
+                            {f.uploadedByName && ` · ${f.uploadedByName}`}
+                            {f.createdAt && ` · ${formatDate(f.createdAt)}`}
+                          </p>
+                        </div>
+                        <a
+                          href={f.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-sm font-medium text-[#262626] hover:underline"
+                        >
+                          Open
+                        </a>
+                        {canDeleteDoc(f) && (
+                          <button
+                            onClick={() => removeFile(f.id)}
+                            className="text-sm font-medium text-red-600 hover:underline"
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          )}
+
+          {view === "Users" && isManager && (
+            <div className={`${box} overflow-x-auto`}>
+              <h3 className="border-b border-[#E0DEDA] p-4 font-semibold text-[#262626]">
+                Registered users ({users.length})
+              </h3>
+              <p className="border-b border-[#E0DEDA] p-4 text-sm text-stone-500">
+                Everyone who registers starts as a member. Change a role here.
+                The user is logged out and gets the new role on next login.
+              </p>
+              <table className="w-full min-w-[640px] text-left">
+                <thead className="text-stone-500">
+                  <tr>
+                    <th className="p-4">Name</th>
+                    <th className="pr-3">Email</th>
+                    <th className="pr-3">Role</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {users.map((u) => {
+                    const me = u.id === user?.id;
+                    return (
+                      <tr key={u.id} className="border-t border-[#E0DEDA]">
+                        <td className="p-4 font-medium text-[#262626]">
+                          {u.name}
+                          {me && (
+                            <span className="ml-2 text-sm text-stone-500">
+                              (you)
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-4 pr-3">{u.email}</td>
+                        <td className="py-4 pr-3">
+                          {me ? (
+                            <span className="capitalize">{u.role}</span>
+                          ) : (
+                            <select
+                              value={u.role}
+                              onChange={(e) => changeRole(u.id, e.target.value)}
+                              className="rounded border border-[#E0DEDA] px-2 py-1"
+                            >
+                              <option value="member">Member</option>
+                              <option value="manager">Manager</option>
+                            </select>
+                          )}
+                        </td>
+                        <td className="py-4 pr-4 text-right">
+                          {!me && (
+                            <button
+                              onClick={() => deleteUser(u.id)}
+                              className="text-sm font-medium text-red-600 hover:underline"
+                            >
+                              Delete
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {view === "AI assistant" && <AiAssistant />}
 
           {view === "Activity" && (
             <div className={`${box} divide-y divide-[#E0DEDA]`}>
@@ -1535,31 +2311,94 @@ const loadUser = () => {
   }
 };
 
+const pathFor = {
+  landing: "/",
+  login: "/login",
+  register: "/register",
+  dashboard: "/dashboard",
+};
+const pageFromPath = (p) =>
+  p.startsWith("/dashboard")
+    ? "dashboard"
+    : p === "/login"
+      ? "login"
+      : p === "/register"
+        ? "register"
+        : "landing";
+
 export default function App() {
   const [user, setUser] = useState(loadUser);
   const [page, setPage] = useState(() =>
-    loadUser() ? "dashboard" : "landing",
+    loadUser() ? "dashboard" : pageFromPath(window.location.pathname),
   );
   const [notice, setNotice] = useState("");
+  const [ready, setReady] = useState(false);
+  const userRef = useRef(user);
+  userRef.current = user;
 
-  const login = ({ token, user }) => {
-    localStorage.setItem("pw_token", token);
-    localStorage.setItem("pw_user", JSON.stringify(user));
-    setUser(user);
-    setPage("dashboard");
+  // change page and keep the browser URL in sync
+  const show = (p, replace = false) => {
+    setPage(p);
+    const path = pathFor[p];
+    if (window.location.pathname !== path)
+      window.history[replace ? "replaceState" : "pushState"]({}, "", path);
   };
 
-  const logout = () => {
-    localStorage.removeItem("pw_token");
+  const clearLocal = () => {
+    accessToken = null;
     localStorage.removeItem("pw_user");
     setUser(null);
-    setPage("landing");
+    show("landing", true);
   };
+
+  const login = ({ token, user }) => {
+    accessToken = token;
+    localStorage.setItem("pw_user", JSON.stringify(user));
+    setUser(user);
+    show("dashboard", true); // replace, so Back does not return to the login form
+  };
+
+  const logout = async () => {
+    await authFetch("/auth/logout", { method: "POST" }).catch(() => {});
+    clearLocal();
+  };
+
+  useEffect(() => {
+    (async () => {
+      const onDash = window.location.pathname.startsWith("/dashboard");
+      if (user) {
+        const d = await refreshAccess();
+        if (d) {
+          localStorage.setItem("pw_user", JSON.stringify(d.user));
+          setUser(d.user);
+          if (!onDash) show("dashboard", true);
+        } else clearLocal();
+      } else if (onDash) show("login", true);
+      setReady(true);
+    })();
+
+    const onPop = () => {
+      const p = pageFromPath(window.location.pathname);
+      if (userRef.current && (p === "login" || p === "register"))
+        show("dashboard", true);
+      else if (!userRef.current && p === "dashboard") show("login", true);
+      else setPage(p);
+    };
+    window.addEventListener("popstate", onPop);
+    window.addEventListener("pw-logout", clearLocal);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      window.removeEventListener("pw-logout", clearLocal);
+    };
+  }, []);
 
   const navigate = (p) => {
     setNotice("");
-    setPage(p);
+    show(p);
+    window.scrollTo(0, 0);
   };
+
+  if (!ready) return null;
 
   let view = <LandingPage navigate={navigate} />;
   if (page === "login")
@@ -1569,7 +2408,7 @@ export default function App() {
       <RegisterPage
         navigate={navigate}
         onRegistered={() => {
-          setPage("login");
+          show("login");
           setNotice("Account created. Login to continue.");
         }}
       />
