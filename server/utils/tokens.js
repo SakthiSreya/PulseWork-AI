@@ -3,12 +3,13 @@ import crypto from "crypto";
 import Session from "../models/Session.js";
 
 const DAYS = 7;
+const isProd = process.env.NODE_ENV === "production";
 export const sha256 = (s) => crypto.createHash("sha256").update(s).digest("hex");
 
 export const cookieOpts = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: "lax",
+  secure: isProd,
+  sameSite: isProd ? "none" : "lax",
   path: "/api/auth",
 };
 
