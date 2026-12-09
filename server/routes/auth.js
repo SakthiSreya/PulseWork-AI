@@ -10,6 +10,9 @@ import { validate, registerSchema, loginSchema, forgotSchema, resetSchema, chang
 import { signAccess, issueRefresh, sha256, publicUser, cookieOpts } from "../utils/tokens.js";
 import logger from "../utils/logger.js";
 
+const MAX_ATTEMPTS = 5;
+const LOCK_MINUTES = 15;
+
 const router = Router();
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -22,7 +25,6 @@ const limiter = rateLimit({
 });
 const clear = (res) => res.clearCookie("rt", cookieOpts);
 
-// constant-time comparison so the code can't be guessed by timing
 const codeMatches = (given = "") => {
   const real = process.env.ADMIN_CODE || process.env.MANAGER_CODE || "";
   if (!real) return false;
@@ -30,6 +32,9 @@ const codeMatches = (given = "") => {
   const b = Buffer.from(sha256(real));
   return crypto.timingSafeEqual(a, b);
 };
+
+const lockedMessage = (until) =>
+  `Account locked after too many failed attempts. Try again in ${Math.ceil((until - Date.now()) / 60000)} minute(s).`;
 
 router.post("/register", limiter, validate(registerSchema), async (req, res) => {
   const { name, email, password, role, managerCode } = req.body;
@@ -49,9 +54,33 @@ router.post("/register", limiter, validate(registerSchema), async (req, res) => 
 router.post("/login", limiter, validate(loginSchema), async (req, res) => {
   const { email, password } = req.body;
   const user = await User.findOne({ email }).select("+password");
-  if (!user || !(await bcrypt.compare(password, user.password))) {
-    logger.warn(`Login failed: ${email} from ${req.ip}`);
+
+  if (user?.lockUntil && user.lockUntil > Date.now()) {
+    logger.warn(`Login blocked (account locked): ${email} from ${req.ip}`);
+    return res.status(423).json({ message: lockedMessage(user.lockUntil) });
+  }
+
+  const valid = user && (await bcrypt.compare(password, user.password));
+  if (!valid) {
+    if (user) {
+      const lockExpired = user.lockUntil && user.lockUntil <= Date.now();
+      const attempts = (lockExpired ? 0 : user.failedAttempts || 0) + 1;
+      if (attempts >= MAX_ATTEMPTS) {
+        const until = new Date(Date.now() + LOCK_MINUTES * 60 * 1000);
+        await User.updateOne({ _id: user._id }, { failedAttempts: 0, lockUntil: until });
+        logger.warn(`Account LOCKED for ${LOCK_MINUTES} min after ${MAX_ATTEMPTS} failed attempts: ${email} from ${req.ip}`);
+        return res.status(423).json({ message: lockedMessage(until) });
+      }
+      await User.updateOne({ _id: user._id }, { failedAttempts: attempts, lockUntil: null });
+      logger.warn(`Login failed (${attempts}/${MAX_ATTEMPTS}): ${email} from ${req.ip}`);
+    } else {
+      logger.warn(`Login failed (unknown email): ${email} from ${req.ip}`);
+    }
     return res.status(401).json({ message: "Invalid email or password" });
+  }
+
+  if (user.failedAttempts || user.lockUntil) {
+    await User.updateOne({ _id: user._id }, { failedAttempts: 0, lockUntil: null });
   }
   await issueRefresh(user, req, res);
   logger.info(`Login success: ${email} from ${req.ip}`);
@@ -70,7 +99,6 @@ router.post("/refresh", async (req, res) => {
   }
   const session = await Session.findOneAndDelete({ tokenHash: sha256(token) });
   if (!session) {
-    // a used or unknown refresh token can mean it was stolen, so all sessions are wiped
     logger.warn(`Refresh token reuse detected for user ${payload.id}. All sessions revoked.`);
     await Session.deleteMany({ user: payload.id });
     clear(res);
@@ -116,7 +144,6 @@ router.post("/forgot-password", limiter, validate(forgotSchema), async (req, res
     user.resetTokenExpires = new Date(Date.now() + 15 * 60 * 1000);
     await user.save();
     logger.info(`Password reset requested: ${req.body.email}`);
-    // dev only: printed to the terminal, NOT to the log files, because it contains a secret token
     console.log(`RESET LINK: ${process.env.CLIENT_URL}/reset-password?token=${raw}`);
   }
   res.json({ message: "If that email exists, a reset link was sent." });
@@ -134,9 +161,11 @@ router.post("/reset-password", limiter, validate(resetSchema), async (req, res) 
   user.password = await bcrypt.hash(req.body.password, 12);
   user.resetTokenHash = undefined;
   user.resetTokenExpires = undefined;
+  user.failedAttempts = 0;
+  user.lockUntil = null;
   await user.save();
   await Session.deleteMany({ user: user._id });
-  logger.info(`Password reset done: ${user.email}`);
+  logger.info(`Password reset done (lock cleared): ${user.email}`);
   res.json({ message: "Password reset. Login with your new password." });
 });
 

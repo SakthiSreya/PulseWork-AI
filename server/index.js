@@ -36,10 +36,6 @@ app.use("/api/users", userRoutes);
 app.use("/api/messages", messageRoutes);
 
 // TEMP: delete after testing error.log
-app.get("/test-error", () => {
-  throw new Error("Test error for logging");
-});
-
 app.use((err, req, res, _next) => {
   logger.error(`${req.method} ${req.originalUrl} - ${err.stack}`);
   res.status(err.status || 500).json({ message: "Something went wrong" });
