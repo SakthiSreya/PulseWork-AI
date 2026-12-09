@@ -4,7 +4,7 @@ import { Button } from "./components/ui/button";
 import { Input } from "./components/ui/input";
 import { Label } from "./components/ui/label";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+const API = import.meta.env.VITE_API_URL || "https://pulsework-ai-awt3.onrender.com/api";
 const SOCKET_URL = API.replace(/\/api\/?$/, "");
 
 /* ---------- Auth helpers (access token lives in memory only) ---------- */
