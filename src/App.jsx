@@ -787,10 +787,7 @@ function RegisterPage({ navigate, onRegistered }) {
           onChange={set("confirm")}
         />
         <div className="space-y-2">
-          <label
-            htmlFor="register-role"
-            className="text-base font-medium text-[#262626]"
-          >
+          <label htmlFor="register-role" className="text-base font-medium text-[#262626]">
             Role
           </label>
           <select
@@ -848,25 +845,28 @@ const nav = [
   "Projects",
   "Teams",
   "Chat",
+  "AI assistant",
   "Documents",
   "Activity",
 ];
 const navIcon = {
   Dashboard: "M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z",
-  "All tasks":
-    "M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11",
-  "My tasks":
-    "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
-  Projects:
-    "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
-  Teams:
-    "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
-  Documents:
-    "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6",
+  "All tasks": "M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11",
+  "My tasks": "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+  Projects: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+  Teams: "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
+  Documents: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6",
   Activity: "M22 12h-4l-3 9L9 3l-3 9H2",
   Chat: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
+  "AI assistant": "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z",
   Users: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z",
 };
+const AI_PROMPTS = [
+  "Summarize the current task status",
+  "What is overdue?",
+  "What should we focus on this week?",
+  "Who has the most open tasks?",
+];
 const priorities = ["High", "Medium", "Low"];
 const statuses = ["Pending", "In progress", "Completed"];
 
@@ -905,8 +905,7 @@ const formatDate = (d) =>
     : "No due date";
 
 const box = "rounded-xl border border-[#E7E5E4] bg-white shadow-sm";
-const input =
-  "w-full rounded-lg border border-[#D6D3D1] bg-white px-3 py-2.5 outline-none focus:border-[#9B2C3F] focus:ring-2 focus:ring-[#9B2C3F]/15";
+const input = "w-full rounded-lg border border-[#D6D3D1] bg-white px-3 py-2.5 outline-none focus:border-[#9B2C3F] focus:ring-2 focus:ring-[#9B2C3F]/15";
 const label = "mb-1.5 block font-medium text-[#262626]";
 
 const todayStr = () => new Date().toLocaleDateString("en-CA");
@@ -969,16 +968,10 @@ function Actions({ t, canEdit, onEdit, onDelete }) {
   if (!canEdit(t)) return null;
   return (
     <span className="flex gap-3 text-sm font-medium">
-      <button
-        onClick={() => onEdit(t)}
-        className="text-[#262626] hover:underline"
-      >
+      <button onClick={() => onEdit(t)} className="text-[#262626] hover:underline">
         Edit
       </button>
-      <button
-        onClick={() => onDelete(t.id)}
-        className="text-red-600 hover:underline"
-      >
+      <button onClick={() => onDelete(t.id)} className="text-red-600 hover:underline">
         Delete
       </button>
     </span>
@@ -998,23 +991,15 @@ function TaskRow({ t, canEdit, canStatus, onStatus, onEdit, onDelete }) {
         <Icon d="M5 12l5 5L20 7" className="h-3.5 w-3.5" />
       </button>
       <div className="min-w-0 flex-1 basis-56 md:basis-auto">
-        <p
-          className={`truncate font-medium ${done ? "text-stone-400 line-through" : "text-[#262626]"}`}
-        >
+        <p className={`truncate font-medium ${done ? "text-stone-400 line-through" : "text-[#262626]"}`}>
           {t.title}
         </p>
-        <p className="mt-0.5 truncate text-sm text-stone-500">
-          {t.projectName}
-        </p>
+        <p className="mt-0.5 truncate text-sm text-stone-500">{t.projectName}</p>
       </div>
-      <span
-        className={`justify-self-start rounded-full px-2.5 py-1 text-xs font-medium ${chipColor[t.priority]}`}
-      >
+      <span className={`justify-self-start rounded-full px-2.5 py-1 text-xs font-medium ${chipColor[t.priority]}`}>
         {t.priority}
       </span>
-      <span
-        className={`text-sm md:w-auto ${isOverdue(t) ? "font-medium text-red-600" : "text-stone-500"}`}
-      >
+      <span className={`text-sm md:w-auto ${isOverdue(t) ? "font-medium text-red-600" : "text-stone-500"}`}>
         {isOverdue(t) ? "Overdue · " : ""}
         {formatDate(t.dueDate)}
       </span>
@@ -1060,14 +1045,10 @@ function TaskList({ title, tasks, action, ...p }) {
 
 function TaskCard({ t, canEdit, canStatus, onStatus, onEdit, onDelete }) {
   return (
-    <div
-      className={`rounded-lg border border-[#E7E5E4] border-l-4 bg-white p-4 shadow-sm ${priorityEdge[t.priority]}`}
-    >
+    <div className={`rounded-lg border border-[#E7E5E4] border-l-4 bg-white p-4 shadow-sm ${priorityEdge[t.priority]}`}>
       <p className="font-medium text-[#262626]">{t.title}</p>
       {t.description && (
-        <p className="mt-1 line-clamp-2 text-sm text-stone-500">
-          {t.description}
-        </p>
+        <p className="mt-1 line-clamp-2 text-sm text-stone-500">{t.description}</p>
       )}
       <p className="mt-3 text-xs text-stone-500">
         {t.projectName} ·{" "}
@@ -1085,12 +1066,7 @@ function TaskCard({ t, canEdit, canStatus, onStatus, onEdit, onDelete }) {
       </div>
       {canEdit(t) && (
         <div className="mt-3 border-t border-[#EFEDEA] pt-3">
-          <Actions
-            t={t}
-            canEdit={canEdit}
-            onEdit={onEdit}
-            onDelete={onDelete}
-          />
+          <Actions t={t} canEdit={canEdit} onEdit={onEdit} onDelete={onDelete} />
         </div>
       )}
     </div>
@@ -1109,15 +1085,11 @@ function Board({ tasks, ...p }) {
                 <span className={`h-2.5 w-2.5 rounded-full ${statusDot[s]}`} />
                 {s}
               </span>
-              <span className="rounded-full bg-white px-2.5 py-0.5 text-sm">
-                {list.length}
-              </span>
+              <span className="rounded-full bg-white px-2.5 py-0.5 text-sm">{list.length}</span>
             </div>
             <div className="space-y-3">
               {list.length === 0 && (
-                <p className="py-6 text-center text-sm text-stone-500">
-                  Nothing here
-                </p>
+                <p className="py-6 text-center text-sm text-stone-500">Nothing here</p>
               )}
               {list.map((t) => (
                 <TaskCard key={t.id} t={t} {...p} />
@@ -1165,6 +1137,16 @@ function Dashboard({ user, onLogout }) {
   const [tf, setTf] = useState({ name: "", description: "", managerId: "" });
   const [pj, setPj] = useState({ name: "", description: "", teamId: "" });
   const [addSel, setAddSel] = useState({});
+  const [aiQ, setAiQ] = useState("");
+  const [aiMsgs, setAiMsgs] = useState([]);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [sumText, setSumText] = useState("");
+  const [sumBusy, setSumBusy] = useState(false);
+  const [askDoc, setAskDoc] = useState(null);
+  const [docQ, setDocQ] = useState("");
+  const [docAns, setDocAns] = useState("");
+  const [docBusy, setDocBusy] = useState(false);
+  const aiEndRef = useRef(null);
   const [users, setUsers] = useState([]);
   const [formOpen, setFormOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -1180,27 +1162,19 @@ function Dashboard({ user, onLogout }) {
   const socketRef = useRef(null);
   const bottomRef = useRef(null);
   const isAdmin = user?.role === "admin";
-  const roleIn = (teamId) =>
-    isAdmin ? "manager" : teams.find((x) => x.id === teamId)?.myRole || null;
+  const roleIn = (teamId) => (isAdmin ? "manager" : teams.find((x) => x.id === teamId)?.myRole || null);
   const canManage = (teamId) => roleIn(teamId) === "manager";
   const isMgrAnywhere = isAdmin || teams.some((x) => x.myRole === "manager");
   const tasks = allTasks.filter(
-    (t) =>
-      (scope === "all" || t.team === scope) &&
-      (pjf === "all" || t.project === pjf),
+    (t) => (scope === "all" || t.team === scope) && (pjf === "all" || t.project === pjf),
   );
   const shownFiles = files.filter(
-    (f) =>
-      (scope === "all" || f.team === scope) &&
-      (pjf === "all" || f.project === pjf),
+    (f) => (scope === "all" || f.team === scope) && (pjf === "all" || f.project === pjf),
   );
   const formProject = projects.find((p) => p.id === form.project);
-  const formMembers =
-    teams.find((x) => x.id === formProject?.team)?.members || [];
+  const formMembers = teams.find((x) => x.id === formProject?.team)?.members || [];
   const chatMembers = teams.find((x) => x.id === chatTeam)?.members || [];
-  const chatOnline = online.filter((o) =>
-    chatMembers.some((m) => m.id === o.id),
-  );
+  const chatOnline = online.filter((o) => chatMembers.some((m) => m.id === o.id));
   const chatTeamRef = useRef("");
 
   const canEdit = (t) => canManage(t.team) || t.createdBy === user?.id;
@@ -1224,9 +1198,7 @@ function Dashboard({ user, onLogout }) {
 
   useEffect(() => {
     loadAll()
-      .catch(() =>
-        setApiError("Cannot reach the server. Start the backend on port 5000."),
-      )
+      .catch(() => setApiError("Cannot reach the server. Start the backend on port 5000."))
       .finally(() => setLoading(false));
   }, []);
 
@@ -1257,11 +1229,8 @@ function Dashboard({ user, onLogout }) {
 
   useEffect(() => {
     if (!teams.some((x) => x.id === chatTeam))
-      setChatTeam(
-        teams.some((x) => x.id === scope) ? scope : teams[0]?.id || "",
-      );
-    if (!projects.some((p) => p.id === docProject))
-      setDocProject(projects[0]?.id || "");
+      setChatTeam(teams.some((x) => x.id === scope) ? scope : teams[0]?.id || "");
+    if (!projects.some((p) => p.id === docProject)) setDocProject(projects[0]?.id || "");
   }, [teams, projects, scope]);
 
   useEffect(() => {
@@ -1313,8 +1282,7 @@ function Dashboard({ user, onLogout }) {
     });
     socket.on("chat:message", (m) => {
       const same = m.team === chatTeamRef.current;
-      if (same)
-        setMessages((p) => (p.some((x) => x.id === m.id) ? p : [...p, m]));
+      if (same) setMessages((p) => (p.some((x) => x.id === m.id) ? p : [...p, m]));
       if (!(same && viewRef.current === "Chat") && m.user !== user?.id) {
         setUnread((n) => n + 1);
         notify(`${m.name}: ${m.text.slice(0, 60)}`);
@@ -1325,9 +1293,7 @@ function Dashboard({ user, onLogout }) {
       if (message && others(by)) notify(message);
     });
     const kicked = () => {
-      window.alert(
-        "Your account was changed by a manager. Please log in again.",
-      );
+      window.alert("Your account was changed by a manager. Please log in again.");
       window.dispatchEvent(new Event("pw-logout"));
     };
     socket.on("role:changed", kicked);
@@ -1344,13 +1310,13 @@ function Dashboard({ user, onLogout }) {
     if (view === "Chat") bottomRef.current?.scrollIntoView();
   }, [messages, view]);
 
+  useEffect(() => {
+    if (view === "AI assistant") aiEndRef.current?.scrollIntoView();
+  }, [aiMsgs, aiBusy, view]);
+
   const change = (e) => {
     const { name, value } = e.target;
-    setForm(
-      name === "project"
-        ? { ...form, project: value, assignee: "" }
-        : { ...form, [name]: value },
-    );
+    setForm(name === "project" ? { ...form, project: value, assignee: "" } : { ...form, [name]: value });
   };
 
   const startEdit = (t) => {
@@ -1374,22 +1340,69 @@ function Dashboard({ user, onLogout }) {
     setFormOpen(false);
   };
 
+  const ask = async (path, body) => {
+    const res = await authFetch(path, { method: "POST", body: JSON.stringify(body) });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.message || "The AI assistant is unavailable right now.");
+    return d.answer;
+  };
+  const aiScope = () => ({
+    team: scope !== "all" ? scope : undefined,
+    project: pjf !== "all" ? pjf : undefined,
+  });
+  const askTasks = async (question) => {
+    const text = question.trim();
+    if (!text || aiBusy) return;
+    setAiMsgs((m) => [...m, { role: "user", text }]);
+    setAiQ("");
+    setAiBusy(true);
+    try {
+      const answer = await ask("/ai/ask", { question: text, ...aiScope() });
+      setAiMsgs((m) => [...m, { role: "ai", text: answer }]);
+    } catch (err) {
+      setAiMsgs((m) => [...m, { role: "ai", text: err.message, error: true }]);
+    }
+    setAiBusy(false);
+  };
+  const makeSummary = async () => {
+    setSumBusy(true);
+    setSumText("");
+    try {
+      setSumText(
+        await ask("/ai/ask", {
+          question: "Give a short summary of the current task status: what is done, in progress, overdue, and what needs attention.",
+          ...aiScope(),
+        }),
+      );
+    } catch (err) {
+      setSumText(err.message);
+    }
+    setSumBusy(false);
+  };
+  const askDocument = async (e) => {
+    e.preventDefault();
+    if (!askDoc || docBusy) return;
+    setDocBusy(true);
+    setDocAns("");
+    try {
+      setDocAns(await ask("/ai/ask-document", { documentId: askDoc.id, question: docQ }));
+    } catch (err) {
+      setDocAns(err.message);
+    }
+    setDocBusy(false);
+  };
+
   const sendChat = (e) => {
     e.preventDefault();
     const text = chatText.trim();
     if (!text || !chatTeam) return;
-    socketRef.current?.emit(
-      "chat:send",
-      { teamId: chatTeam, text },
-      (res) => res?.error && setApiError(res.error),
-    );
+    socketRef.current?.emit("chat:send", { teamId: chatTeam, text }, (res) => res?.error && setApiError(res.error));
     setChatText("");
   };
 
   const openNew = () => {
     const first = projects.find((p) => scope === "all" || p.team === scope);
-    if (!first)
-      return setApiError("Create a project first. Open the Projects page.");
+    if (!first) return setApiError("Create a project first. Open the Projects page.");
     setApiError("");
     setForm({ ...emptyForm, project: pjf !== "all" ? pjf : first.id });
     setEditingId(null);
@@ -1471,10 +1484,7 @@ function Dashboard({ user, onLogout }) {
 
   const call = async (path, method, body) => {
     try {
-      const res = await authFetch(path, {
-        method,
-        body: body ? JSON.stringify(body) : undefined,
-      });
+      const res = await authFetch(path, { method, body: body ? JSON.stringify(body) : undefined });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.message || "Something went wrong.");
       setApiError("");
@@ -1496,15 +1506,11 @@ function Dashboard({ user, onLogout }) {
   };
   const deleteTeam = async (id) => {
     if (!window.confirm("Delete this team?")) return;
-    if (await call(`/teams/${id}`, "DELETE"))
-      setTeams((p) => p.filter((x) => x.id !== id));
+    if (await call(`/teams/${id}`, "DELETE")) setTeams((p) => p.filter((x) => x.id !== id));
   };
   const addToTeam = async (teamId) => {
     if (!addSel[teamId]) return;
-    const d = await call(`/teams/${teamId}/members`, "POST", {
-      userId: addSel[teamId],
-      role: "member",
-    });
+    const d = await call(`/teams/${teamId}/members`, "POST", { userId: addSel[teamId], role: "member" });
     if (d) {
       putTeam(d);
       setAddSel({ ...addSel, [teamId]: "" });
@@ -1523,16 +1529,13 @@ function Dashboard({ user, onLogout }) {
     e.preventDefault();
     const d = await call("/projects", "POST", pj);
     if (d) {
-      setProjects((p) =>
-        [...p, d].sort((a, b) => a.name.localeCompare(b.name)),
-      );
+      setProjects((p) => [...p, d].sort((a, b) => a.name.localeCompare(b.name)));
       setPj({ name: "", description: "", teamId: pj.teamId });
     }
   };
   const deleteProject = async (id) => {
     if (!window.confirm("Delete this project?")) return;
-    if (await call(`/projects/${id}`, "DELETE"))
-      setProjects((p) => p.filter((x) => x.id !== id));
+    if (await call(`/projects/${id}`, "DELETE")) setProjects((p) => p.filter((x) => x.id !== id));
   };
 
   const changeRole = async (id, role) => {
@@ -1608,50 +1611,26 @@ function Dashboard({ user, onLogout }) {
   const overdue = tasks.filter(isOverdue).length;
   const completion = percent(done, tasks.length);
   const statCards = [
-    [
-      "Open tasks",
-      tasks.length - done,
-      "bg-stone-400",
-      `${tasks.length} in total`,
-    ],
-    [
-      "In progress",
-      count("status", "In progress"),
-      "bg-amber-500",
-      "being worked on",
-    ],
+    ["Open tasks", tasks.length - done, "bg-stone-400", `${tasks.length} in total`],
+    ["In progress", count("status", "In progress"), "bg-amber-500", "being worked on"],
     ["Overdue", overdue, "bg-red-600", "past the due date"],
     ["Completed", done, "bg-emerald-600", `${completion}% done`],
   ];
   const firstName = user?.name?.split(" ")[0] || "there";
   const hour = new Date().getHours();
-  const greeting =
-    hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const title = view === "Dashboard" ? `${greeting}, ${firstName}` : view;
   const subtitle =
     view === "Dashboard"
-      ? new Date().toLocaleDateString("en-IN", {
-          weekday: "long",
-          day: "numeric",
-          month: "long",
-          year: "numeric",
-        })
+      ? new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
       : "";
   const myTasks = tasks.filter((t) => t.assignee === user?.id);
   const shown = tasks.filter(
     (t) =>
       (pf === "All" || t.priority === pf) &&
-      `${t.title} ${t.description} ${t.projectName} ${t.owner}`
-        .toLowerCase()
-        .includes(q.toLowerCase()),
+      `${t.title} ${t.description} ${t.projectName} ${t.owner}`.toLowerCase().includes(q.toLowerCase()),
   );
-  const tp = {
-    canEdit,
-    canStatus,
-    onStatus: changeStatus,
-    onEdit: startEdit,
-    onDelete: deleteTask,
-  };
+  const tp = { canEdit, canStatus, onStatus: changeStatus, onEdit: startEdit, onDelete: deleteTask };
 
   return (
     <div className="flex min-h-screen bg-[#F4F4F2] text-base text-[#52525B]">
@@ -1684,9 +1663,7 @@ function Dashboard({ user, onLogout }) {
             <Avatar name={user?.name} className="bg-[#9B2C3F]" />
             <div className="min-w-0">
               <p className="truncate font-medium text-white">{user?.name}</p>
-              <p className="text-xs text-stone-400">
-                {isAdmin ? "Admin" : "Employee"}
-              </p>
+              <p className="text-xs text-stone-400">{isAdmin ? "Admin" : "Employee"}</p>
             </div>
           </div>
           <button
@@ -1701,10 +1678,7 @@ function Dashboard({ user, onLogout }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-center justify-between bg-[#262626] px-4 py-3 text-white md:hidden">
           <span className="font-bold">PulseWorks</span>
-          <button
-            onClick={onLogout}
-            className="rounded border border-white/20 px-3 py-1 text-sm"
-          >
+          <button onClick={onLogout} className="rounded border border-white/20 px-3 py-1 text-sm">
             Logout
           </button>
         </div>
@@ -1723,13 +1697,9 @@ function Dashboard({ user, onLogout }) {
               aria-label="Team"
               className="rounded-lg border border-[#D6D3D1] bg-white px-3 py-2 text-sm"
             >
-              <option value="all">
-                {isAdmin ? "All teams" : "All my teams"}
-              </option>
+              <option value="all">{isAdmin ? "All teams" : "All my teams"}</option>
               {teams.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name}
-                </option>
+                <option key={x.id} value={x.id}>{x.name}</option>
               ))}
             </select>
             <select
@@ -1742,15 +1712,11 @@ function Dashboard({ user, onLogout }) {
               {projects
                 .filter((x) => scope === "all" || x.team === scope)
                 .map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name}
-                  </option>
+                  <option key={x.id} value={x.id}>{x.name}</option>
                 ))}
             </select>
             <span className="flex items-center gap-2 text-sm text-stone-500">
-              <span
-                className={`h-2.5 w-2.5 rounded-full ${live ? "bg-emerald-500" : "bg-stone-300"}`}
-              />
+              <span className={`h-2.5 w-2.5 rounded-full ${live ? "bg-emerald-500" : "bg-stone-300"}`} />
               {live ? "Live" : "Offline"}
             </span>
             <Button onClick={openNew} className={`${btn} h-11 px-5 text-base`}>
@@ -1781,16 +1747,10 @@ function Dashboard({ user, onLogout }) {
                 {statCards.map(([name, n, dotColor, hint]) => (
                   <div key={name} className={`${box} p-5`}>
                     <div className="flex items-center justify-between">
-                      <p className="text-sm font-medium text-stone-500">
-                        {name}
-                      </p>
-                      <span
-                        className={`h-2.5 w-2.5 rounded-full ${dotColor}`}
-                      />
+                      <p className="text-sm font-medium text-stone-500">{name}</p>
+                      <span className={`h-2.5 w-2.5 rounded-full ${dotColor}`} />
                     </div>
-                    <p
-                      className={`mt-3 text-3xl font-bold ${name === "Overdue" && n > 0 ? "text-red-600" : "text-[#262626]"}`}
-                    >
+                    <p className={`mt-3 text-3xl font-bold ${name === "Overdue" && n > 0 ? "text-red-600" : "text-[#262626]"}`}>
                       {n}
                     </p>
                     <p className="mt-1 text-sm text-stone-500">{hint}</p>
@@ -1804,10 +1764,7 @@ function Dashboard({ user, onLogout }) {
                     title="Recent tasks"
                     tasks={recent}
                     action={
-                      <button
-                        onClick={() => setView("All tasks")}
-                        className={`text-sm ${link}`}
-                      >
+                      <button onClick={() => setView("All tasks")} className={`text-sm ${link}`}>
                         View all
                       </button>
                     }
@@ -1816,39 +1773,42 @@ function Dashboard({ user, onLogout }) {
                 </div>
                 <div className="space-y-6">
                   <div className={`${box} p-5`}>
-                    <h3 className="font-semibold text-[#262626]">
-                      Overall progress
-                    </h3>
-                    <p className="mt-3 text-3xl font-bold text-[#262626]">
-                      {completion}%
-                    </p>
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="flex items-center gap-2 font-semibold text-[#262626]">
+                        <Icon d={navIcon["AI assistant"]} className="h-4 w-4 text-[#9B2C3F]" />
+                        AI summary
+                      </h3>
+                      <button onClick={makeSummary} disabled={sumBusy} className={`text-sm disabled:opacity-50 ${link}`}>
+                        {sumBusy ? "Thinking..." : sumText ? "Refresh" : "Generate"}
+                      </button>
+                    </div>
+                    {sumText ? (
+                      <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-[#262626]">{sumText}</p>
+                    ) : (
+                      <p className="mt-3 text-sm text-stone-500">
+                        Get a short summary of the tasks in the selected team or project.
+                      </p>
+                    )}
+                  </div>
+                  <div className={`${box} p-5`}>
+                    <h3 className="font-semibold text-[#262626]">Overall progress</h3>
+                    <p className="mt-3 text-3xl font-bold text-[#262626]">{completion}%</p>
                     <div className="mt-3 h-2.5 rounded-full bg-stone-100">
-                      <div
-                        className="h-2.5 rounded-full bg-[#9B2C3F]"
-                        style={{ width: `${completion}%` }}
-                      />
+                      <div className="h-2.5 rounded-full bg-[#9B2C3F]" style={{ width: `${completion}%` }} />
                     </div>
                     <p className="mt-2 text-sm text-stone-500">
                       {done} of {tasks.length} tasks completed
                     </p>
                   </div>
                   <div className={`${box} p-5`}>
-                    <h3 className="mb-4 font-semibold text-[#262626]">
-                      Tasks by priority
-                    </h3>
+                    <h3 className="mb-4 font-semibold text-[#262626]">Tasks by priority</h3>
                     {priorities.map((p) => {
                       const n = count("priority", p);
                       return (
-                        <div
-                          key={p}
-                          className="mb-3 flex items-center gap-3 last:mb-0"
-                        >
+                        <div key={p} className="mb-3 flex items-center gap-3 last:mb-0">
                           <span className="w-16 text-sm">{p}</span>
                           <div className="h-2.5 flex-1 rounded-full bg-stone-100">
-                            <div
-                              className={`h-2.5 rounded-full ${barColor[p]}`}
-                              style={{ width: `${percent(n, tasks.length)}%` }}
-                            />
+                            <div className={`h-2.5 rounded-full ${barColor[p]}`} style={{ width: `${percent(n, tasks.length)}%` }} />
                           </div>
                           <span className="w-5 text-right text-sm">{n}</span>
                         </div>
@@ -1885,9 +1845,7 @@ function Dashboard({ user, onLogout }) {
               {tasks.length === 0 ? (
                 <div className={`${box} p-10 text-center`}>
                   <p className="font-semibold text-[#262626]">No tasks yet</p>
-                  <p className="mt-1 text-stone-500">
-                    Create the first task for your team.
-                  </p>
+                  <p className="mt-1 text-stone-500">Create the first task for your team.</p>
                   <Button onClick={openNew} className={`${btn} mt-5 h-11 px-6`}>
                     + New task
                   </Button>
@@ -1901,9 +1859,7 @@ function Dashboard({ user, onLogout }) {
           {view === "My tasks" && (
             <>
               <p className="text-stone-500">
-                {myTasks.length}{" "}
-                {myTasks.length === 1 ? "task is" : "tasks are"} assigned to
-                you.
+                {myTasks.length} {myTasks.length === 1 ? "task is" : "tasks are"} assigned to you.
               </p>
               <Board tasks={myTasks} {...tp} />
             </>
@@ -1917,157 +1873,106 @@ function Dashboard({ user, onLogout }) {
               onMouseDown={(e) => e.target === e.currentTarget && cancelEdit()}
               className="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-[#262626]/60 p-4"
             >
-              <form
-                onSubmit={addTask}
-                noValidate
-                className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl md:p-8"
-              >
+              <form onSubmit={addTask} noValidate className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl md:p-8">
                 <h3 className="text-xl font-bold text-[#262626]">
                   {editingId ? "Edit task" : "Create a task"}
                 </h3>
                 <p className="mt-1 text-stone-500">
-                  Add enough detail that the person assigned knows what to do
-                  and how urgent it is.
+                  Add enough detail that the person assigned knows what to do and how urgent it is.
                 </p>
                 <div className="mt-6 grid gap-5 sm:grid-cols-2">
                   <div className="sm:col-span-2">
-                    <label className={label} htmlFor="title">
-                      Task title
-                    </label>
-                    <input
-                      id="title"
-                      name="title"
-                      value={form.title}
-                      onChange={change}
-                      className={input}
-                      placeholder="For example: Build the document upload page"
-                      autoFocus
-                    />
-                    {errors.title && (
-                      <p className="mt-1 text-sm text-red-600">
-                        {errors.title}
-                      </p>
-                    )}
+                    <label className={label} htmlFor="title">Task title</label>
+                    <input id="title" name="title" value={form.title} onChange={change} className={input} placeholder="For example: Build the document upload page" autoFocus />
+                    {errors.title && <p className="mt-1 text-sm text-red-600">{errors.title}</p>}
                   </div>
                   <div className="sm:col-span-2">
-                    <label className={label} htmlFor="description">
-                      Description
-                    </label>
-                    <textarea
-                      id="description"
-                      name="description"
-                      value={form.description}
-                      onChange={change}
-                      className={input}
-                      rows={4}
-                      placeholder="What needs to be done, and what should the finished work include?"
-                    />
+                    <label className={label} htmlFor="description">Description</label>
+                    <textarea id="description" name="description" value={form.description} onChange={change} className={input} rows={4} placeholder="What needs to be done, and what should the finished work include?" />
                     <div className="mt-1 flex justify-between text-sm">
                       <span className="text-red-600">{errors.description}</span>
-                      <span className="text-stone-500">
-                        {form.description.trim().length} characters
-                      </span>
+                      <span className="text-stone-500">{form.description.trim().length} characters</span>
                     </div>
                   </div>
                   <div>
-                    <label className={label} htmlFor="priority">
-                      Priority
-                    </label>
-                    <select
-                      id="priority"
-                      name="priority"
-                      value={form.priority}
-                      onChange={change}
-                      className={input}
-                    >
-                      {priorities.map((p) => (
-                        <option key={p}>{p}</option>
-                      ))}
+                    <label className={label} htmlFor="priority">Priority</label>
+                    <select id="priority" name="priority" value={form.priority} onChange={change} className={input}>
+                      {priorities.map((p) => (<option key={p}>{p}</option>))}
                     </select>
-                    <p className="mt-1 text-sm text-stone-500">
-                      {priorityHint[form.priority]}
-                    </p>
+                    <p className="mt-1 text-sm text-stone-500">{priorityHint[form.priority]}</p>
                   </div>
                   <div>
-                    <label className={label} htmlFor="dueDate">
-                      Due date
-                    </label>
-                    <input
-                      id="dueDate"
-                      name="dueDate"
-                      type="date"
-                      value={form.dueDate}
-                      onChange={change}
-                      className={input}
-                    />
+                    <label className={label} htmlFor="dueDate">Due date</label>
+                    <input id="dueDate" name="dueDate" type="date" value={form.dueDate} onChange={change} className={input} />
                   </div>
                   <div>
-                    <label className={label} htmlFor="project">
-                      Project
-                    </label>
-                    <select
-                      id="project"
-                      name="project"
-                      value={form.project}
-                      onChange={change}
-                      disabled={!!editingId}
-                      className={input}
-                    >
+                    <label className={label} htmlFor="project">Project</label>
+                    <select id="project" name="project" value={form.project} onChange={change} disabled={!!editingId} className={input}>
                       <option value="">Select a project</option>
-                      {projects.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.teamName} · {p.name}
-                        </option>
-                      ))}
+                      {projects.map((p) => (<option key={p.id} value={p.id}>{p.teamName} · {p.name}</option>))}
                     </select>
-                    {errors.project && (
-                      <p className="mt-1 text-sm text-red-600">
-                        {errors.project}
-                      </p>
-                    )}
+                    {errors.project && <p className="mt-1 text-sm text-red-600">{errors.project}</p>}
                   </div>
                   <div>
-                    <label className={label} htmlFor="assignee">
-                      Assign to
-                    </label>
-                    <select
-                      id="assignee"
-                      name="assignee"
-                      value={form.assignee}
-                      onChange={change}
-                      className={input}
-                    >
+                    <label className={label} htmlFor="assignee">Assign to</label>
+                    <select id="assignee" name="assignee" value={form.assignee} onChange={change} className={input}>
                       <option value="">Unassigned</option>
-                      {formMembers.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.name}
-                        </option>
-                      ))}
+                      {formMembers.map((m) => (<option key={m.id} value={m.id}>{m.name}</option>))}
                     </select>
                   </div>
                 </div>
                 <div className="mt-8 flex justify-end gap-3">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={cancelEdit}
-                    className="h-11 px-6 text-base"
-                  >
+                  <Button type="button" variant="outline" onClick={cancelEdit} className="h-11 px-6 text-base">
                     Cancel
                   </Button>
-                  <Button
-                    type="submit"
-                    disabled={saving}
-                    className={`${btn} h-11 px-6 text-base`}
-                  >
-                    {saving
-                      ? "Saving..."
-                      : editingId
-                        ? "Save changes"
-                        : "Create task"}
+                  <Button type="submit" disabled={saving} className={`${btn} h-11 px-6 text-base`}>
+                    {saving ? "Saving..." : editingId ? "Save changes" : "Create task"}
                   </Button>
                 </div>
               </form>
+            </div>
+          )}
+
+          {view === "AI assistant" && (
+            <div className="max-w-3xl space-y-4">
+              <p className="text-stone-500">
+                Asking about{" "}
+                {pjf !== "all" ? "the selected project" : scope !== "all" ? "the selected team" : isAdmin ? "all teams" : "all your teams"}.
+                Answers come only from your tasks. Change the team or project at the top to narrow it down.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {AI_PROMPTS.map((q) => (
+                  <button key={q} onClick={() => askTasks(q)} disabled={aiBusy} className="rounded-full border border-[#D6D3D1] bg-white px-4 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50">
+                    {q}
+                  </button>
+                ))}
+              </div>
+              <div className={`${box} flex h-[calc(100vh-24rem)] min-h-[300px] flex-col`}>
+                <div className="flex-1 space-y-3 overflow-y-auto p-5">
+                  {aiMsgs.length === 0 && (
+                    <p className="py-10 text-center text-stone-500">Pick a question above or type your own.</p>
+                  )}
+                  {aiMsgs.map((m, i) => (
+                    <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
+                      <div className={`max-w-[80%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 ${m.role === "user" ? "bg-[#262626] text-white" : m.error ? "bg-red-50 text-red-700" : "bg-[#F4F4F2] text-[#262626]"}`}>
+                        {m.text}
+                      </div>
+                    </div>
+                  ))}
+                  {aiBusy && <p className="text-sm text-stone-500">Thinking...</p>}
+                  <div ref={aiEndRef} />
+                </div>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    askTasks(aiQ);
+                  }}
+                  className="flex gap-3 border-t border-[#EFEDEA] p-4"
+                >
+                  <input value={aiQ} onChange={(e) => setAiQ(e.target.value)} maxLength={500} placeholder="Ask about your tasks" aria-label="Question" className={input} />
+                  <Button type="submit" disabled={aiBusy} className={`${btn} h-11 px-6`}>Ask</Button>
+                </form>
+              </div>
             </div>
           )}
 
@@ -2091,91 +1996,63 @@ function Dashboard({ user, onLogout }) {
                   ))}
                 </div>
               )}
-              <div className="grid gap-6 lg:grid-cols-4">
-                <div
-                  className={`${box} flex h-[calc(100vh-15rem)] min-h-[360px] flex-col lg:col-span-3`}
-                >
-                  <div className="flex-1 space-y-3 overflow-y-auto p-5">
-                    {messages.length === 0 && (
-                      <p className="py-10 text-center text-stone-500">
-                        No messages yet. Say hello to your team.
-                      </p>
-                    )}
-                    {messages.map((m) => {
-                      const mine = m.user === user?.id;
-                      return (
-                        <div
-                          key={m.id}
-                          className={`flex ${mine ? "justify-end" : "justify-start"}`}
-                        >
-                          <div
-                            className={`max-w-[75%] rounded-2xl px-4 py-2.5 ${mine ? "bg-[#262626] text-white" : "bg-[#F4F4F2] text-[#262626]"}`}
-                          >
-                            {!mine && (
-                              <p className="text-xs font-semibold text-[#9B2C3F]">
-                                {m.name}
-                              </p>
-                            )}
-                            <p className="whitespace-pre-wrap break-words">
-                              {m.text}
-                            </p>
-                            <p
-                              className={`mt-1 text-right text-[11px] ${mine ? "text-stone-400" : "text-stone-500"}`}
-                            >
-                              {new Date(m.createdAt).toLocaleTimeString(
-                                "en-IN",
-                                { hour: "2-digit", minute: "2-digit" },
-                              )}
-                            </p>
-                          </div>
+            <div className="grid gap-6 lg:grid-cols-4">
+              <div className={`${box} flex h-[calc(100vh-15rem)] min-h-[360px] flex-col lg:col-span-3`}>
+                <div className="flex-1 space-y-3 overflow-y-auto p-5">
+                  {messages.length === 0 && (
+                    <p className="py-10 text-center text-stone-500">
+                      No messages yet. Say hello to your team.
+                    </p>
+                  )}
+                  {messages.map((m) => {
+                    const mine = m.user === user?.id;
+                    return (
+                      <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+                        <div className={`max-w-[75%] rounded-2xl px-4 py-2.5 ${mine ? "bg-[#262626] text-white" : "bg-[#F4F4F2] text-[#262626]"}`}>
+                          {!mine && <p className="text-xs font-semibold text-[#9B2C3F]">{m.name}</p>}
+                          <p className="whitespace-pre-wrap break-words">{m.text}</p>
+                          <p className={`mt-1 text-right text-[11px] ${mine ? "text-stone-400" : "text-stone-500"}`}>
+                            {new Date(m.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+                          </p>
                         </div>
-                      );
-                    })}
-                    <div ref={bottomRef} />
-                  </div>
-                  <form
-                    onSubmit={sendChat}
-                    className="flex gap-3 border-t border-[#EFEDEA] p-4"
-                  >
-                    <input
-                      value={chatText}
-                      onChange={(e) => setChatText(e.target.value)}
-                      maxLength={1000}
-                      placeholder="Write a message to your team"
-                      aria-label="Message"
-                      className={input}
-                    />
-                    <Button type="submit" className={`${btn} h-11 px-6`}>
-                      Send
-                    </Button>
-                  </form>
+                      </div>
+                    );
+                  })}
+                  <div ref={bottomRef} />
                 </div>
-                <div className={`${box} h-fit p-5`}>
-                  <h3 className="font-semibold text-[#262626]">
-                    Online now ({chatOnline.length})
-                  </h3>
-                  <ul className="mt-3 space-y-2">
-                    {chatOnline.map((o) => (
-                      <li key={o.id} className="flex items-center gap-2">
-                        <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                        {o.name}
-                        {o.id === user?.id && (
-                          <span className="text-sm text-stone-500">(you)</span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+                <form onSubmit={sendChat} className="flex gap-3 border-t border-[#EFEDEA] p-4">
+                  <input
+                    value={chatText}
+                    onChange={(e) => setChatText(e.target.value)}
+                    maxLength={1000}
+                    placeholder="Write a message to your team"
+                    aria-label="Message"
+                    className={input}
+                  />
+                  <Button type="submit" className={`${btn} h-11 px-6`}>
+                    Send
+                  </Button>
+                </form>
               </div>
+              <div className={`${box} h-fit p-5`}>
+                <h3 className="font-semibold text-[#262626]">Online now ({chatOnline.length})</h3>
+                <ul className="mt-3 space-y-2">
+                  {chatOnline.map((o) => (
+                    <li key={o.id} className="flex items-center gap-2">
+                      <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                      {o.name}
+                      {o.id === user?.id && <span className="text-sm text-stone-500">(you)</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
             </div>
           )}
 
           <div className="pointer-events-none fixed bottom-6 right-6 z-50 space-y-3">
             {toasts.map((t) => (
-              <div
-                key={t.id}
-                className="pointer-events-auto max-w-sm rounded-lg bg-[#262626] px-4 py-3 text-sm text-white shadow-xl"
-              >
+              <div key={t.id} className="pointer-events-auto max-w-sm rounded-lg bg-[#262626] px-4 py-3 text-sm text-white shadow-xl">
                 {t.msg}
               </div>
             ))}
@@ -2184,54 +2061,21 @@ function Dashboard({ user, onLogout }) {
           {view === "Projects" && (
             <>
               {isMgrAnywhere && (
-                <form
-                  onSubmit={createProject}
-                  className={`${box} grid gap-4 p-5 md:grid-cols-4`}
-                >
-                  <input
-                    className={input}
-                    placeholder="Project name"
-                    value={pj.name}
-                    onChange={(e) => setPj({ ...pj, name: e.target.value })}
-                    required
-                  />
-                  <input
-                    className={input}
-                    placeholder="Short description"
-                    value={pj.description}
-                    onChange={(e) =>
-                      setPj({ ...pj, description: e.target.value })
-                    }
-                  />
-                  <select
-                    className={input}
-                    value={pj.teamId}
-                    onChange={(e) => setPj({ ...pj, teamId: e.target.value })}
-                    required
-                  >
+                <form onSubmit={createProject} className={`${box} grid gap-4 p-5 md:grid-cols-4`}>
+                  <input className={input} placeholder="Project name" value={pj.name} onChange={(e) => setPj({ ...pj, name: e.target.value })} required />
+                  <input className={input} placeholder="Short description" value={pj.description} onChange={(e) => setPj({ ...pj, description: e.target.value })} />
+                  <select className={input} value={pj.teamId} onChange={(e) => setPj({ ...pj, teamId: e.target.value })} required>
                     <option value="">Team</option>
-                    {teams
-                      .filter((x) => canManage(x.id))
-                      .map((x) => (
-                        <option key={x.id} value={x.id}>
-                          {x.name}
-                        </option>
-                      ))}
+                    {teams.filter((x) => canManage(x.id)).map((x) => (<option key={x.id} value={x.id}>{x.name}</option>))}
                   </select>
-                  <Button type="submit" className={`${btn} h-11`}>
-                    Add project
-                  </Button>
+                  <Button type="submit" className={`${btn} h-11`}>Add project</Button>
                 </form>
               )}
               {projects.length === 0 ? (
                 <div className={`${box} p-10 text-center`}>
-                  <p className="font-semibold text-[#262626]">
-                    No projects yet
-                  </p>
+                  <p className="font-semibold text-[#262626]">No projects yet</p>
                   <p className="mt-1 text-stone-500">
-                    {isMgrAnywhere
-                      ? "Add the first project above."
-                      : "A team manager creates projects."}
+                    {isMgrAnywhere ? "Add the first project above." : "A team manager creates projects."}
                   </p>
                 </div>
               ) : (
@@ -2240,32 +2084,15 @@ function Dashboard({ user, onLogout }) {
                     .filter((x) => scope === "all" || x.team === scope)
                     .map((x) => {
                       const list = allTasks.filter((t) => t.project === x.id);
-                      const doneN = list.filter(
-                        (t) => t.status === "Completed",
-                      ).length;
+                      const doneN = list.filter((t) => t.status === "Completed").length;
                       return (
                         <div key={x.id} className={`${box} p-5`}>
-                          <span className="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium text-stone-600">
-                            {x.teamName}
-                          </span>
-                          <h3 className="mt-3 text-lg font-semibold text-[#262626]">
-                            {x.name}
-                          </h3>
-                          {x.description && (
-                            <p className="text-sm text-stone-500">
-                              {x.description}
-                            </p>
-                          )}
-                          <p className="mt-3 text-sm text-stone-500">
-                            {list.length} tasks, {doneN} completed
-                          </p>
+                          <span className="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium text-stone-600">{x.teamName}</span>
+                          <h3 className="mt-3 text-lg font-semibold text-[#262626]">{x.name}</h3>
+                          {x.description && <p className="text-sm text-stone-500">{x.description}</p>}
+                          <p className="mt-3 text-sm text-stone-500">{list.length} tasks, {doneN} completed</p>
                           <div className="mt-2 h-2 rounded-full bg-stone-100">
-                            <div
-                              className="h-2 rounded-full bg-[#9B2C3F]"
-                              style={{
-                                width: `${percent(doneN, list.length)}%`,
-                              }}
-                            />
+                            <div className="h-2 rounded-full bg-[#9B2C3F]" style={{ width: `${percent(doneN, list.length)}%` }} />
                           </div>
                           <div className="mt-4 flex items-center justify-between text-sm font-medium">
                             <button
@@ -2279,12 +2106,7 @@ function Dashboard({ user, onLogout }) {
                               View tasks
                             </button>
                             {canManage(x.team) && (
-                              <button
-                                onClick={() => deleteProject(x.id)}
-                                className="text-red-600 hover:underline"
-                              >
-                                Delete
-                              </button>
+                              <button onClick={() => deleteProject(x.id)} className="text-red-600 hover:underline">Delete</button>
                             )}
                           </div>
                         </div>
@@ -2298,156 +2120,76 @@ function Dashboard({ user, onLogout }) {
           {view === "Teams" && (
             <>
               {isAdmin && (
-                <form
-                  onSubmit={createTeam}
-                  className={`${box} grid gap-4 p-5 md:grid-cols-4`}
-                >
-                  <input
-                    className={input}
-                    placeholder="Team name"
-                    value={tf.name}
-                    onChange={(e) => setTf({ ...tf, name: e.target.value })}
-                    required
-                  />
-                  <input
-                    className={input}
-                    placeholder="Short description"
-                    value={tf.description}
-                    onChange={(e) =>
-                      setTf({ ...tf, description: e.target.value })
-                    }
-                  />
-                  <select
-                    className={input}
-                    value={tf.managerId}
-                    onChange={(e) =>
-                      setTf({ ...tf, managerId: e.target.value })
-                    }
-                  >
+                <form onSubmit={createTeam} className={`${box} grid gap-4 p-5 md:grid-cols-4`}>
+                  <input className={input} placeholder="Team name" value={tf.name} onChange={(e) => setTf({ ...tf, name: e.target.value })} required />
+                  <input className={input} placeholder="Short description" value={tf.description} onChange={(e) => setTf({ ...tf, description: e.target.value })} />
+                  <select className={input} value={tf.managerId} onChange={(e) => setTf({ ...tf, managerId: e.target.value })}>
                     <option value="">Manager (choose later)</option>
-                    {directory.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
+                    {directory.map((d) => (<option key={d.id} value={d.id}>{d.name}</option>))}
                   </select>
-                  <Button type="submit" className={`${btn} h-11`}>
-                    Create team
-                  </Button>
+                  <Button type="submit" className={`${btn} h-11`}>Create team</Button>
                 </form>
               )}
               {teams.length === 0 && (
                 <div className={`${box} p-10 text-center`}>
                   <p className="font-semibold text-[#262626]">No teams yet</p>
                   <p className="mt-1 text-stone-500">
-                    {isAdmin
-                      ? "Create the first team above."
-                      : "Ask an admin to add you to a team."}
+                    {isAdmin ? "Create the first team above." : "Ask an admin to add you to a team."}
                   </p>
                 </div>
               )}
               <div className="grid gap-5 xl:grid-cols-2">
                 {teams.map((x) => {
                   const mgr = canManage(x.id);
-                  const addable = directory.filter(
-                    (d) => !x.members.some((m) => m.id === d.id),
-                  );
+                  const addable = directory.filter((d) => !x.members.some((m) => m.id === d.id));
                   return (
                     <div key={x.id} className={`${box} p-5`}>
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <h3 className="text-lg font-semibold text-[#262626]">
-                            {x.name}
-                          </h3>
-                          {x.description && (
-                            <p className="text-sm text-stone-500">
-                              {x.description}
-                            </p>
-                          )}
+                          <h3 className="text-lg font-semibold text-[#262626]">{x.name}</h3>
+                          {x.description && <p className="text-sm text-stone-500">{x.description}</p>}
                         </div>
                         <div className="flex items-center gap-3">
                           <span className="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium capitalize text-stone-600">
                             {isAdmin ? "admin" : x.myRole}
                           </span>
                           {isAdmin && (
-                            <button
-                              onClick={() => deleteTeam(x.id)}
-                              className="text-sm font-medium text-red-600 hover:underline"
-                            >
-                              Delete
-                            </button>
+                            <button onClick={() => deleteTeam(x.id)} className="text-sm font-medium text-red-600 hover:underline">Delete</button>
                           )}
                         </div>
                       </div>
                       <ul className="mt-4 divide-y divide-[#EFEDEA]">
                         {x.members.map((m) => (
-                          <li
-                            key={m.id}
-                            className="flex items-center gap-3 py-3"
-                          >
+                          <li key={m.id} className="flex items-center gap-3 py-3">
                             <Avatar name={m.name} />
                             <div className="min-w-0 flex-1">
                               <p className="truncate font-medium text-[#262626]">
                                 {m.name}
-                                {m.id === user?.id && (
-                                  <span className="ml-2 text-sm text-stone-500">
-                                    (you)
-                                  </span>
-                                )}
+                                {m.id === user?.id && <span className="ml-2 text-sm text-stone-500">(you)</span>}
                               </p>
-                              <p className="truncate text-sm text-stone-500">
-                                {m.email}
-                              </p>
+                              <p className="truncate text-sm text-stone-500">{m.email}</p>
                             </div>
                             {isAdmin ? (
-                              <select
-                                value={m.role}
-                                onChange={(e) =>
-                                  setMemberRole(x.id, m.id, e.target.value)
-                                }
-                                className="rounded-lg border border-[#D6D3D1] bg-white px-2 py-1.5 text-sm"
-                              >
+                              <select value={m.role} onChange={(e) => setMemberRole(x.id, m.id, e.target.value)} className="rounded-lg border border-[#D6D3D1] bg-white px-2 py-1.5 text-sm">
                                 <option value="member">Member</option>
                                 <option value="manager">Manager</option>
                               </select>
                             ) : (
-                              <span className="text-sm capitalize text-stone-500">
-                                {m.role}
-                              </span>
+                              <span className="text-sm capitalize text-stone-500">{m.role}</span>
                             )}
                             {mgr && (isAdmin || m.role !== "manager") && (
-                              <button
-                                onClick={() => removeFromTeam(x.id, m.id)}
-                                className="text-sm font-medium text-red-600 hover:underline"
-                              >
-                                Remove
-                              </button>
+                              <button onClick={() => removeFromTeam(x.id, m.id)} className="text-sm font-medium text-red-600 hover:underline">Remove</button>
                             )}
                           </li>
                         ))}
                       </ul>
                       {mgr && (
                         <div className="mt-4 flex gap-3">
-                          <select
-                            value={addSel[x.id] || ""}
-                            onChange={(e) =>
-                              setAddSel({ ...addSel, [x.id]: e.target.value })
-                            }
-                            className={input}
-                          >
+                          <select value={addSel[x.id] || ""} onChange={(e) => setAddSel({ ...addSel, [x.id]: e.target.value })} className={input}>
                             <option value="">Add a person</option>
-                            {addable.map((d) => (
-                              <option key={d.id} value={d.id}>
-                                {d.name} · {d.email}
-                              </option>
-                            ))}
+                            {addable.map((d) => (<option key={d.id} value={d.id}>{d.name} · {d.email}</option>))}
                           </select>
-                          <Button
-                            onClick={() => addToTeam(x.id)}
-                            className={`${btn} h-11 px-5`}
-                          >
-                            Add
-                          </Button>
+                          <Button onClick={() => addToTeam(x.id)} className={`${btn} h-11 px-5`}>Add</Button>
                         </div>
                       )}
                     </div>
@@ -2460,26 +2202,10 @@ function Dashboard({ user, onLogout }) {
           {view === "Documents" && (
             <div className="max-w-3xl space-y-5">
               <div className="flex flex-wrap items-center gap-3">
-                <label
-                  htmlFor="doc-project"
-                  className="font-medium text-[#262626]"
-                >
-                  Upload to
-                </label>
-                <select
-                  id="doc-project"
-                  value={docProject}
-                  onChange={(e) => setDocProject(e.target.value)}
-                  className={`${input} max-w-xs`}
-                >
-                  {projects.length === 0 && (
-                    <option value="">No projects yet</option>
-                  )}
-                  {projects.map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {x.teamName} · {x.name}
-                    </option>
-                  ))}
+                <label htmlFor="doc-project" className="font-medium text-[#262626]">Upload to</label>
+                <select id="doc-project" value={docProject} onChange={(e) => setDocProject(e.target.value)} className={`${input} max-w-xs`}>
+                  {projects.length === 0 && <option value="">No projects yet</option>}
+                  {projects.map((x) => (<option key={x.id} value={x.id}>{x.teamName} · {x.name}</option>))}
                 </select>
               </div>
               <label
@@ -2494,12 +2220,8 @@ function Dashboard({ user, onLogout }) {
                 <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#9B2C3F]/10 text-[#9B2C3F]">
                   <Icon d="M12 16V4M7 9l5-5 5 5M4 20h16" />
                 </span>
-                <p className="mt-4 font-semibold text-[#262626]">
-                  Drop files here or click to browse
-                </p>
-                <p className="mt-1 text-sm text-stone-500">
-                  PDF, Word, Excel and images up to 10 MB
-                </p>
+                <p className="mt-4 font-semibold text-[#262626]">Drop files here or click to browse</p>
+                <p className="mt-1 text-sm text-stone-500">PDF, Word, Excel and images up to 10 MB</p>
                 <input
                   id="file-input"
                   type="file"
@@ -2512,55 +2234,72 @@ function Dashboard({ user, onLogout }) {
                 />
               </label>
 
+              {askDoc && (
+                <div className={`${box} p-5`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="font-semibold text-[#262626]">Ask AI about this document</h3>
+                      <p className="truncate text-sm text-stone-500">{askDoc.name}</p>
+                    </div>
+                    <button
+                      onClick={() => {
+                        setAskDoc(null);
+                        setDocAns("");
+                        setDocQ("");
+                      }}
+                      className="text-sm font-medium text-stone-500 hover:underline"
+                    >
+                      Close
+                    </button>
+                  </div>
+                  <form onSubmit={askDocument} className="mt-4 flex gap-3">
+                    <input value={docQ} onChange={(e) => setDocQ(e.target.value)} maxLength={500} placeholder="For example: What are the deadlines in this file?" aria-label="Question about the document" className={input} />
+                    <Button type="submit" disabled={docBusy} className={`${btn} h-11 px-6`}>{docBusy ? "Reading..." : "Ask"}</Button>
+                  </form>
+                  {docAns && <p className="mt-4 whitespace-pre-wrap rounded-lg bg-[#F4F4F2] p-4 text-[#262626]">{docAns}</p>}
+                </div>
+              )}
+
               <div className={box}>
                 <h3 className="border-b border-[#EFEDEA] p-4 font-semibold text-[#262626]">
                   Project documents ({shownFiles.length})
                 </h3>
                 {shownFiles.length === 0 ? (
-                  <p className="p-6 text-stone-500">
-                    No documents yet. Upload your first file above.
-                  </p>
+                  <p className="p-6 text-stone-500">No documents yet. Upload your first file above.</p>
                 ) : (
                   <ul className="divide-y divide-[#EFEDEA]">
                     {shownFiles.map((f) => (
                       <li key={f.id} className="flex items-center gap-4 p-4">
                         {f.type?.startsWith("image/") ? (
-                          <img
-                            src={f.url}
-                            alt={f.name}
-                            className="h-12 w-12 rounded object-cover"
-                          />
+                          <img src={f.url} alt={f.name} className="h-12 w-12 rounded object-cover" />
                         ) : (
                           <span className="flex h-12 w-12 items-center justify-center rounded bg-stone-100 text-stone-500">
                             <Icon d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6" />
                           </span>
                         )}
                         <div className="min-w-0 flex-1">
-                          <p className="truncate font-medium text-[#262626]">
-                            {f.name}
-                          </p>
+                          <p className="truncate font-medium text-[#262626]">{f.name}</p>
                           <p className="text-sm text-stone-500">
-                            {f.projectName} · {fileKind(f.type)} ·{" "}
-                            {fileSize(f.size)}
+                            {f.projectName} · {fileKind(f.type)} · {fileSize(f.size)}
                             {f.uploadedByName && ` · ${f.uploadedByName}`}
                             {f.createdAt && ` · ${formatDate(f.createdAt)}`}
                           </p>
                         </div>
-                        <a
-                          href={f.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-sm font-medium text-[#262626] hover:underline"
-                        >
-                          Open
-                        </a>
-                        {canDeleteDoc(f) && (
+                        <a href={f.url} target="_blank" rel="noreferrer" className="text-sm font-medium text-[#262626] hover:underline">Open</a>
+                        {(f.type === "application/pdf" || f.type?.startsWith("image/")) && (
                           <button
-                            onClick={() => removeFile(f.id)}
-                            className="text-sm font-medium text-red-600 hover:underline"
+                            onClick={() => {
+                              setAskDoc(f);
+                              setDocAns("");
+                              setDocQ("");
+                            }}
+                            className="text-sm font-medium text-[#9B2C3F] hover:underline"
                           >
-                            Remove
+                            Ask AI
                           </button>
+                        )}
+                        {canDeleteDoc(f) && (
+                          <button onClick={() => removeFile(f.id)} className="text-sm font-medium text-red-600 hover:underline">Remove</button>
                         )}
                       </li>
                     ))}
@@ -2576,9 +2315,8 @@ function Dashboard({ user, onLogout }) {
                 Registered users ({users.length})
               </h3>
               <p className="border-b border-[#E0DEDA] p-4 text-sm text-stone-500">
-                Everyone who registers starts as an employee. Admins control the
-                whole company. Team roles are set on the Teams page. The user is
-                logged out and gets the new role on next login.
+                Everyone who registers starts as an employee. Admins control the whole company. Team roles are set on the Teams page.
+                The user is logged out and gets the new role on next login.
               </p>
               <table className="w-full min-w-[640px] text-left">
                 <thead className="text-stone-500">
@@ -2596,11 +2334,7 @@ function Dashboard({ user, onLogout }) {
                       <tr key={u.id} className="border-t border-[#E0DEDA]">
                         <td className="p-4 font-medium text-[#262626]">
                           {u.name}
-                          {me && (
-                            <span className="ml-2 text-sm text-stone-500">
-                              (you)
-                            </span>
-                          )}
+                          {me && <span className="ml-2 text-sm text-stone-500">(you)</span>}
                         </td>
                         <td className="py-4 pr-3">{u.email}</td>
                         <td className="py-4 pr-3">
