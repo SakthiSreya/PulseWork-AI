@@ -1,90 +1,70 @@
-
-import "dotenv/config";
-
 import dns from "dns";
 dns.setServers(["8.8.8.8", "1.1.1.1"]);
-
+import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import mongoose from "mongoose";
-
 import User from "./models/User.js";
-
 import taskRoutes from "./routes/tasks.js";
 import authRoutes from "./routes/auth.js";
-import memberRoutes from "./routes/members.js";
+import teamRoutes from "./routes/teams.js";
+import projectRoutes from "./routes/projects.js";
 import documentRoutes from "./routes/documents.js";
 import userRoutes from "./routes/users.js";
-import aiRoutes from "./routes/ai.js";
+import messageRoutes from "./routes/messages.js";
+import http from "http";
+import { initSocket } from "./socket.js";
+import morgan from "morgan";
+import logger, { httpStream } from "./utils/logger.js";
 
 const app = express();
-
+app.use(morgan(":method :url :status :response-time ms", { stream: httpStream }));
 app.use(helmet());
-
-app.use(
-  cors({
-    origin: process.env.CLIENT_URL,
-    credentials: true
-  })
-);
-
+app.use(cors({ origin: process.env.CLIENT_URL, credentials: true }));
 app.use(express.json({ limit: "100kb" }));
 app.use(cookieParser());
 
-// API routes
-app.use("/api/ai", aiRoutes);
+app.get("/", (_req, res) => res.send("PulseWorks API running"));
 app.use("/api/auth", authRoutes);
 app.use("/api/tasks", taskRoutes);
-app.use("/api/members", memberRoutes);
+app.use("/api/teams", teamRoutes);
+app.use("/api/projects", projectRoutes);
 app.use("/api/documents", documentRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/messages", messageRoutes);
 
-app.get("/", (_req, res) => {
-  res.send("PulseWorks API running");
+// TEMP: delete after testing error.log
+app.get("/test-error", () => {
+  throw new Error("Test error for logging");
 });
 
-// MongoDB connection
+app.use((err, req, res, _next) => {
+  logger.error(`${req.method} ${req.originalUrl} - ${err.stack}`);
+  res.status(err.status || 500).json({ message: "Something went wrong" });
+});
+
 mongoose
   .connect(process.env.MONGO_URI)
   .then(async () => {
-    console.log("MongoDB connected");
-
-    // Convert old admin accounts to managers
-    await User.updateMany(
-      { role: "admin" },
-      { role: "manager" }
-    );
-
-    // Ensure owner's email has manager access
-    const email = (
-      process.env.MANAGER_EMAIL ||
-      process.env.ADMIN_EMAIL ||
-      ""
-    ).trim().toLowerCase();
-
+    logger.info("MongoDB connected");
+    await User.updateMany({ role: "manager" }, { role: "admin" });
+    await User.updateMany({ role: "member" }, { role: "user" });
+    const email = (process.env.ADMIN_EMAIL || process.env.MANAGER_EMAIL)?.trim().toLowerCase();
     if (email) {
-      const result = await User.updateOne(
-        { email },
-        { role: "manager" }
-      );
-
-      if (result.matchedCount) {
-        console.log(`Manager ensured: ${email}`);
-      } else {
-        console.log(
-          `MANAGER_EMAIL ${email} has no account yet. Register it first.`
-        );
-      }
+      const r = await User.updateOne({ email }, { role: "admin" });
+      if (r.matchedCount) logger.info(`Admin ensured: ${email}`);
+      else logger.warn(`ADMIN_EMAIL ${email} has no account yet. Register it first, then restart.`);
     }
-
-    const PORT = process.env.PORT || 5000;
-
-    app.listen(PORT, () => {
-      console.log(`Server running on http://localhost:${PORT}`);
-    });
+    const server = http.createServer(app);
+    initSocket(server);
+    server.listen(process.env.PORT, () => logger.info(`Server on http://localhost:${process.env.PORT}`));
   })
-  .catch((error) => {
-    console.error("MongoDB error:", error.message);
-  });
+  .catch((err) => logger.error(`MongoDB error: ${err.message}`));
+
+process.on("unhandledRejection", (reason) => logger.error(`Unhandled rejection: ${reason}`));
+process.on("uncaughtException", (err) => {
+  logger.error(`Uncaught exception: ${err.stack}`);
+  process.exit(1);
+});

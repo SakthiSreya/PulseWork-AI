@@ -14,7 +14,7 @@ export const registerSchema = z.object({
   name: z.string().trim().min(2).max(60),
   email,
   password,
-  role: z.enum(["manager", "member"]).default("member"),
+  role: z.enum(["user", "admin"]).default("user"),
   managerCode: z.string().max(200).optional(),
 });
 export const loginSchema = z.object({ email, password: z.string().min(1) });
