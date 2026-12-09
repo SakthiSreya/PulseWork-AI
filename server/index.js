@@ -18,6 +18,7 @@ import http from "http";
 import { initSocket } from "./socket.js";
 import morgan from "morgan";
 import logger, { httpStream } from "./utils/logger.js";
+import aiRoutes from "./routes/ai.js";
 
 const app = express();
 app.set("trust proxy", 1);
@@ -35,6 +36,7 @@ app.use("/api/projects", projectRoutes);
 app.use("/api/documents", documentRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/messages", messageRoutes);
+app.use("/api/ai", aiRoutes);
 
 // TEMP: delete after testing error.log
 app.use((err, req, res, _next) => {
