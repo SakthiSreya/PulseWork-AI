@@ -1,4 +1,3 @@
-# CI for backend tests
 name: Tests
 
 on:
@@ -21,3 +20,20 @@ jobs:
           cache-dependency-path: server/package-lock.json
       - run: npm ci
       - run: npx vitest run tests/basic.test.js
+
+  snyk-scan:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - name: Snyk security scan
+        run: npx snyk test --severity-threshold=high
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        continue-on-error: true
