@@ -75,7 +75,7 @@ const link = "font-medium text-[#9B2C3F] hover:underline";
 const features = [
   [
     "Task management",
-    "Create, assign and track tasks in one shared workspace!!",
+    "Create, assign and track tasks in one shared workspace",
     "M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11",
   ],
   [
@@ -250,7 +250,7 @@ function LandingPage({ navigate }) {
               Task management with an AI assistant
             </span>
             <h1 className="mt-6 text-4xl font-bold leading-[1.15] text-[#262626] md:text-5xl">
-              One workspace for your team's tasks and documents.
+              One workspace for your team's tasks and documents!!
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-7">
               PulseWorks brings tasks, projects and team chat together, with an
