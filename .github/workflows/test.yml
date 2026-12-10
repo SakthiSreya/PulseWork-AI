@@ -1,3 +1,4 @@
+# CI for backend tests
 name: Tests
 
 on:
@@ -19,6 +20,4 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - run: npm ci
-      - run: npx vitest run tests/basic.test.jsgit add .
-git commit -m "Add CI workflow"
-git push
+      - run: npx vitest run tests/basic.test.js
