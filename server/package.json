@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "nodemon index.js",
     "start": "node index.js",
-    "test": "vitest run"
+    "test": "vitest run tests/basic.test.js",
+    "test:api": "vitest run tests/api.test.js"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
