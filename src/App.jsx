@@ -2286,7 +2286,7 @@ function Dashboard({ user, onLogout }) {
                           </p>
                         </div>
                         <a href={f.url} target="_blank" rel="noreferrer" className="text-sm font-medium text-[#262626] hover:underline">Open</a>
-                        {(f.type === "application/pdf" || f.type?.startsWith("image/")) && (
+                        {(f.type === "application/pdf" || f.type?.startsWith("image/") || f.type?.includes("wordprocessingml") || f.type?.includes("spreadsheetml")) && (
                           <button
                             onClick={() => {
                               setAskDoc(f);

@@ -2,6 +2,8 @@ import express from "express";
 import mongoose from "mongoose";
 import rateLimit from "express-rate-limit";
 import { GoogleGenAI } from "@google/genai";
+import mammoth from "mammoth";
+import ExcelJS from "exceljs";
 import Task from "../models/Task.js";
 import Doc from "../models/Document.js";
 import { protect, canView, teamFilter } from "../middleware/auth.js";
@@ -13,6 +15,10 @@ const GEMINI_API_KEY = process.env.GEMINI_API_KEY?.trim();
 const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 const ai = GEMINI_API_KEY ? new GoogleGenAI({ apiKey: GEMINI_API_KEY }) : null;
 logger.info(`Gemini: ${ai ? "ready" : "API key missing"}, model ${MODEL}`);
+
+const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const MAX_TEXT = 100000;
 
 const TASK_SYSTEM = `
 You are the PulseWorks task assistant.
@@ -46,6 +52,30 @@ const fail = (res, error) => {
   if (status === 429) return res.status(429).json({ message: "The AI quota is used up. Try again later." });
   if (status === 401 || status === 403) return res.status(502).json({ message: "The AI service rejected the request. Check the API key." });
   return res.status(502).json({ message: "The AI assistant is unavailable right now." });
+};
+
+// turns a Word (.docx) or Excel (.xlsx) file into plain text
+const toText = async (type, buffer) => {
+  if (type === DOCX) {
+    const { value } = await mammoth.extractRawText({ buffer });
+    return value;
+  }
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buffer);
+  const lines = [];
+  let size = 0;
+  wb.eachSheet((sheet) => {
+    lines.push(`Sheet: ${sheet.name}`);
+    sheet.eachRow((row) => {
+      if (size > MAX_TEXT) return;
+      const cells = [];
+      row.eachCell({ includeEmpty: true }, (cell) => cells.push(cell.text));
+      const line = cells.join(" | ");
+      size += line.length;
+      lines.push(line);
+    });
+  });
+  return lines.join("\n");
 };
 
 // questions about tasks, limited to the teams the user belongs to
@@ -97,7 +127,7 @@ router.post("/ask", async (req, res) => {
   }
 });
 
-// questions about one uploaded PDF or image
+// questions about one uploaded file: PDF, image, Word (.docx) or Excel (.xlsx)
 router.post("/ask-document", async (req, res) => {
   try {
     if (!ai) return res.status(500).json({ message: "The AI assistant is not configured." });
@@ -105,16 +135,37 @@ router.post("/ask-document", async (req, res) => {
     if (!mongoose.isValidObjectId(documentId)) return res.status(400).json({ message: "Choose a document" });
     const doc = await Doc.findById(documentId);
     if (!doc || !canView(req.user, doc.team)) return res.status(404).json({ message: "Document not found" });
-    if (doc.type !== "application/pdf" && !doc.type?.startsWith("image/"))
-      return res.status(400).json({ message: "The assistant can read PDF and image files. Word and Excel are not supported yet." });
+
+    const sendsFile = doc.type === "application/pdf" || doc.type?.startsWith("image/");
+    const sendsText = doc.type === DOCX || doc.type === XLSX;
+    if (!sendsFile && !sendsText)
+      return res.status(400).json({
+        message: "The assistant can read PDF, image, Word (.docx) and Excel (.xlsx) files. For older .doc or .xls files, save them as .docx or .xlsx first.",
+      });
 
     const file = await fetch(doc.url);
     if (!file.ok) return res.status(502).json({ message: "Could not read the file from storage" });
-    const data = Buffer.from(await file.arrayBuffer()).toString("base64");
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const question = cleanQuestion(req.body?.question, "Summarize this document.");
+
+    let parts;
+    if (sendsFile) {
+      parts = [{ inlineData: { mimeType: doc.type, data: buffer.toString("base64") } }, { text: question }];
+    } else {
+      let text;
+      try {
+        text = (await toText(doc.type, buffer)).trim();
+      } catch (e) {
+        logger.warn(`Could not parse "${doc.name}": ${e.message}`);
+        return res.status(400).json({ message: "Could not read this file. It may be damaged or password protected." });
+      }
+      if (!text) return res.json({ answer: "I could not find any text in this file." });
+      parts = [{ text: `Document text:\n${text.slice(0, MAX_TEXT)}\n\nQuestion:\n${question}` }];
+    }
 
     const response = await ai.models.generateContent({
       model: MODEL,
-      contents: [{ role: "user", parts: [{ inlineData: { mimeType: doc.type, data } }, { text: cleanQuestion(req.body?.question, "Summarize this document.") }] }],
+      contents: [{ role: "user", parts }],
       config: { systemInstruction: DOC_SYSTEM, temperature: 0.3 },
     });
     const answer = response.text?.trim();
