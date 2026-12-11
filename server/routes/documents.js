@@ -7,6 +7,7 @@ import Project from "../models/Project.js";
 import { protect, canManage, canView, isOwner, teamFilter } from "../middleware/auth.js";
 import { emitTeam } from "../socket.js";
 import logger from "../utils/logger.js";
+import { ragReady, TEXT_TYPES, indexDocument, deleteDocumentVectors } from "../utils/rag.js";
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -93,6 +94,18 @@ router.post(
         uploadedByName: req.user.name,
       });
       logger.info(`Document uploaded: "${req.file.originalname}" (${req.file.size} bytes) by ${req.user.name}`);
+
+      // store the file's chunks in Pinecone; if this fails, the upload still works
+      // and the file gets indexed the first time someone asks about it
+      if (ragReady && TEXT_TYPES.includes(doc.type)) {
+        try {
+          doc.chunks = await indexDocument(doc, req.file.buffer);
+          doc.indexed = true;
+          await doc.save();
+        } catch (e) {
+          logger.warn(`Pinecone indexing failed for "${doc.name}": ${e.message}`);
+        }
+      }
       const full = out(await Doc.findById(doc._id).populate("project", "name"));
       emitTeam(project.team, "document:created", { doc: full, by: req.user.name });
       res.status(201).json(full);
@@ -113,6 +126,11 @@ router.delete("/:id", async (req, res) => {
       return res.status(403).json({ message: "You can only delete your own documents" });
     }
     await cloudinary.uploader.destroy(doc.publicId, { resource_type: doc.resourceType || "image" });
+    try {
+      await deleteDocumentVectors(doc);
+    } catch (e) {
+      logger.warn(`Could not remove Pinecone vectors for "${doc.name}": ${e.message}`);
+    }
     await doc.deleteOne();
     logger.info(`Document deleted: "${doc.name}" by ${req.user.name}`);
     emitTeam(doc.team, "document:deleted", { id: String(doc._id), name: doc.name, by: req.user.name });
